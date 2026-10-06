@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { api } from "@repo/backend/convex/_generated/api";
 import { Id } from "@repo/backend/convex/_generated/dataModel";
 import { DateRangePicker } from "@/components/admin/DateRangePicker";
+import { AffiliateShareChart } from "@/components/admin/AffiliateShareChart";
 
 type CommissionType = "percentage" | "fixed" | "flat";
 
@@ -365,6 +366,8 @@ export default function AffiliatesAdminPage() {
             ) : rows.length === 0 ? (
                 <p className="text-secondary text-sm">Keine Affiliates vorhanden.</p>
             ) : (
+                <>
+                <AffiliateShareChart rows={rows as AffiliateRow[]} />
                 <div className="border border-border rounded-2xl overflow-x-auto">
                     <table className="w-full text-sm whitespace-nowrap">
                         <thead>
@@ -454,6 +457,7 @@ export default function AffiliatesAdminPage() {
                         </tbody>
                     </table>
                 </div>
+                </>
             )}
 
             {creating && <CreateFlatDialog onClose={() => setCreating(false)} />}
