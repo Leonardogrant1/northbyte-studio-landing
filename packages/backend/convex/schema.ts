@@ -23,6 +23,7 @@ export default defineSchema({
         commissionType: v.union(v.literal("percentage"), v.literal("fixed"), v.literal("flat")),
         commissionAmount: v.number(),        // bei "flat": gezahlter Deal-Betrag (nur Info, keine Provisionsberechnung)
         isActive: v.boolean(),
+        appIds: v.optional(v.array(v.id("apps"))), // Apps, in denen der Code gilt; undefined/leer = nirgends (strikt)
     }).index("by_user", ["userId"]),
 
     creator_application: defineTable({

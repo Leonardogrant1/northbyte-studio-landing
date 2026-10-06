@@ -96,6 +96,7 @@ export const getAllWithStats = query({
     fromMs: v.optional(v.number()),
     toMs: v.optional(v.number()),
     environment: v.optional(v.string()),
+    appId: v.optional(v.id("apps")),
   },
   handler: async (ctx, args) => {
     const identity = await ctx.auth.getUserIdentity();
@@ -135,6 +136,7 @@ export const getAllWithStats = query({
           commissionAmount: profile.commissionAmount,
           isActive: profile.isActive,
           isStandalone: profile.userId === undefined,
+          appIds: profile.appIds ?? [],
           stats: computeStats(profile, referrals, leads, args),
         };
       }),

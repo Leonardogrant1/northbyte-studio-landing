@@ -34,6 +34,9 @@ export const track = mutation({
       .first();
     if (!profile) return { error: "not_found", message: `Affiliate code "${args.affiliateCode}" not found.` } as const;
     if (!profile.isActive) return { error: "inactive", message: `Affiliate code "${args.affiliateCode}" is inactive.` } as const;
+    if (!profile.appIds?.includes(app._id)) {
+      return { error: "not_allowed", message: `Affiliate code "${args.affiliateCode}" is not valid for app "${args.appSlug}".` } as const;
+    }
 
     const referralId = await ctx.db.insert("affiliate_referral", {
       affiliateId: profile._id,

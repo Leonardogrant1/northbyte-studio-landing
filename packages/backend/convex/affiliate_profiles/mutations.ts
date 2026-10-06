@@ -1,4 +1,4 @@
-import { mutation, MutationCtx } from "../_generated/server";
+import { internalMutation, mutation, MutationCtx } from "../_generated/server";
 import { v } from "convex/values";
 
 async function requireAdmin(ctx: MutationCtx) {
@@ -37,6 +37,7 @@ export const update = mutation({
     commissionAmount: v.number(),
     isActive: v.boolean(),
     name: v.optional(v.string()),
+    appIds: v.optional(v.array(v.id("apps"))),
   },
   handler: async (ctx, args) => {
     await requireAdmin(ctx);
@@ -60,6 +61,7 @@ export const update = mutation({
       commissionAmount: args.commissionAmount,
       isActive: args.isActive,
       ...(args.name !== undefined ? { name: args.name.trim() } : {}),
+      ...(args.appIds !== undefined ? { appIds: args.appIds } : {}),
     });
   },
 });
@@ -70,6 +72,7 @@ export const createStandalone = mutation({
     name: v.string(),
     affiliateCode: v.string(),
     commissionAmount: v.number(),
+    appIds: v.optional(v.array(v.id("apps"))),
   },
   handler: async (ctx, args) => {
     await requireAdmin(ctx);
@@ -86,7 +89,28 @@ export const createStandalone = mutation({
       commissionType: "flat",
       commissionAmount: args.commissionAmount,
       isActive: true,
+      appIds: args.appIds,
     });
+  },
+});
+
+// Einmalige Migration: weist allen Profilen ohne App-Zuordnung die angegebene App zu.
+// Ausführen mit: npx convex run affiliate_profiles/mutations:backfillAppIds '{"appSlug":"jemp"}'
+export const backfillAppIds = internalMutation({
+  args: { appSlug: v.string() },
+  handler: async (ctx, args) => {
+    const app = await ctx.db
+      .query("apps")
+      .filter((q) => q.eq(q.field("slug"), args.appSlug))
+      .first();
+    if (!app) throw new Error(`App with slug "${args.appSlug}" not found.`);
+
+    const profiles = await ctx.db.query("affiliate_profiles").collect();
+    const missing = profiles.filter((p) => p.appIds === undefined || p.appIds.length === 0);
+    for (const profile of missing) {
+      await ctx.db.patch(profile._id, { appIds: [app._id] });
+    }
+    return { updated: missing.length };
   },
 });
 

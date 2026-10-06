@@ -1,9 +1,10 @@
-import { Doc } from "../_generated/dataModel";
+import { Doc, Id } from "../_generated/dataModel";
 
 export interface StatsFilter {
   fromMs?: number;
   toMs?: number;
   environment?: string;
+  appId?: Id<"apps">;
 }
 
 export interface AffiliateStats {
@@ -35,13 +36,15 @@ export function computeStats(
     if (filter.fromMs !== undefined && r.createdAt < filter.fromMs) return false;
     if (filter.toMs !== undefined && r.createdAt > filter.toMs) return false;
     if (filter.environment !== undefined && (r.environment ?? "PRODUCTION") !== filter.environment) return false;
+    if (filter.appId !== undefined && r.appId !== filter.appId) return false;
     return true;
   });
 
-  // Leads haben kein Environment — nur der Datumsfilter greift.
+  // Leads haben kein Environment — nur Datums- und App-Filter greifen.
   const leads = allLeads.filter((l) => {
     if (filter.fromMs !== undefined && l.createdAt < filter.fromMs) return false;
     if (filter.toMs !== undefined && l.createdAt > filter.toMs) return false;
+    if (filter.appId !== undefined && l.appId !== filter.appId) return false;
     return true;
   });
 

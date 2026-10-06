@@ -8,6 +8,7 @@ import { api } from "@repo/backend/convex/_generated/api";
 import { Id } from "@repo/backend/convex/_generated/dataModel";
 import { useCurrentUser } from "@/hooks/useCurrentUser";
 import { UserAttachmentsModal } from "@/components/admin/UserAttachmentsModal";
+import { AppChipSelector } from "@/components/admin/AppChipSelector";
 
 type CommissionType = "percentage" | "fixed" | "flat";
 type InviteCommissionType = "percentage" | "fixed";
@@ -20,11 +21,13 @@ interface AffiliateEditModalProps {
 function AffiliateEditModal({ userId, onClose }: AffiliateEditModalProps) {
     const profile = useQuery(api.affiliate_profiles.queries.getByUserId, { userId });
     const updateProfile = useMutation(api.affiliate_profiles.mutations.update);
+    const apps = useQuery(api.apps.queries.getAccessibleApps);
 
     const [code, setCode] = useState<string | null>(null);
     const [commissionType, setCommissionType] = useState<CommissionType | null>(null);
     const [commissionAmount, setCommissionAmount] = useState<string | null>(null);
     const [isActive, setIsActive] = useState<boolean | null>(null);
+    const [appIds, setAppIds] = useState<Set<string> | null>(null);
     const [saving, setSaving] = useState(false);
 
     // Init state from loaded profile (once)
@@ -33,7 +36,16 @@ function AffiliateEditModal({ userId, onClose }: AffiliateEditModalProps) {
         setCommissionType(profile.commissionType);
         setCommissionAmount(profile.commissionAmount.toString());
         setIsActive(profile.isActive);
+        setAppIds(new Set(profile.appIds ?? []));
     }
+
+    const toggleApp = (appId: Id<"apps">) =>
+        setAppIds((prev) => {
+            const next = new Set(prev ?? []);
+            if (next.has(appId)) next.delete(appId);
+            else next.add(appId);
+            return next;
+        });
 
     const handleSave = async (e: React.FormEvent) => {
         e.preventDefault();
@@ -46,6 +58,7 @@ function AffiliateEditModal({ userId, onClose }: AffiliateEditModalProps) {
                 commissionType,
                 commissionAmount: parseFloat(commissionAmount),
                 isActive,
+                appIds: [...(appIds ?? [])] as Id<"apps">[],
             });
             toast.success("Affiliate-Profil gespeichert.");
             onClose();
@@ -114,6 +127,8 @@ function AffiliateEditModal({ userId, onClose }: AffiliateEditModalProps) {
                                 />
                             </div>
                         </div>
+
+                        <AppChipSelector apps={apps} selected={appIds ?? new Set()} onToggle={toggleApp} disabled={saving} />
 
                         <div className="flex items-center gap-3">
                             <button
@@ -485,9 +500,7 @@ export default function UsersPage() {
                 affiliateCode: inviteRole === "affiliate" ? inviteAffiliateCode : undefined,
                 commissionType: inviteRole === "affiliate" ? inviteCommissionType : undefined,
                 commissionAmount: inviteRole === "affiliate" ? parseFloat(inviteCommissionAmount) : undefined,
-                appIds: (inviteRole === "support" || inviteRole === "creator") && inviteAppIds.size > 0
-                    ? ([...inviteAppIds] as Id<"apps">[])
-                    : undefined,
+                appIds: inviteAppIds.size > 0 ? ([...inviteAppIds] as Id<"apps">[]) : undefined,
                 aiLabVisible: inviteRole === "creator" ? inviteAiLabVisible : undefined,
             });
             setInviteEmail("");
@@ -571,10 +584,10 @@ export default function UsersPage() {
                         </button>
                     </div>
 
-                    {(inviteRole === "support" || inviteRole === "creator") && (
+                    {(inviteRole === "support" || inviteRole === "creator" || inviteRole === "affiliate") && (
                         <div className="space-y-2">
                             <p className="text-sm font-medium text-secondary">
-                                {inviteRole === "creator" ? "Vermarktete Apps" : "App-Zugriff"}
+                                {inviteRole === "creator" ? "Vermarktete Apps" : inviteRole === "affiliate" ? "Code gültig in Apps" : "App-Zugriff"}
                             </p>
                             {!allApps ? (
                                 <div className="flex items-center gap-2 text-secondary text-xs">
@@ -716,7 +729,7 @@ export default function UsersPage() {
                                                             : `$${invite.commissionAmount}`}
                                                     </span>
                                                 )}
-                                                {(invite.role === "support" || invite.role === "creator") && invite.appIds && invite.appIds.length > 0 && (
+                                                {invite.appIds && invite.appIds.length > 0 && (
                                                     <div className="flex flex-wrap gap-1 mt-1">
                                                         {invite.appIds.map((appId) => {
                                                             const app = allApps?.find((a) => a._id === appId);

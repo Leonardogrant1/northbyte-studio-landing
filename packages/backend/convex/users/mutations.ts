@@ -95,6 +95,7 @@ export const createUserFromInvite = mutation({
         commissionType: invite.commissionType ?? "percentage",
         commissionAmount: invite.commissionAmount ?? 10,
         isActive: true,
+        appIds: invite.appIds,
       });
     }
 

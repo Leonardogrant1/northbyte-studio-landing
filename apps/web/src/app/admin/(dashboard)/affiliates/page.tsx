@@ -8,10 +8,12 @@ import { api } from "@repo/backend/convex/_generated/api";
 import { Id } from "@repo/backend/convex/_generated/dataModel";
 import { DateRangePicker } from "@/components/admin/DateRangePicker";
 import { AffiliateShareChart } from "@/components/admin/AffiliateShareChart";
+import { AppChipSelector, AppOption } from "@/components/admin/AppChipSelector";
 
 type CommissionType = "percentage" | "fixed" | "flat";
 
 interface AffiliateRow {
+    appIds: Id<"apps">[];
     profileId: Id<"affiliate_profiles">;
     name: string;
     email: string | null;
@@ -68,12 +70,21 @@ function typeLabel(type: CommissionType) {
     return "Pauschale";
 }
 
-function CreateFlatDialog({ onClose }: { onClose: () => void }) {
+function CreateFlatDialog({ apps, onClose }: { apps: AppOption[] | undefined; onClose: () => void }) {
     const createStandalone = useMutation(api.affiliate_profiles.mutations.createStandalone);
     const [name, setName] = useState("");
     const [code, setCode] = useState("");
     const [amount, setAmount] = useState("");
+    const [appIds, setAppIds] = useState<Set<string>>(new Set());
     const [saving, setSaving] = useState(false);
+
+    const toggleApp = (appId: Id<"apps">) =>
+        setAppIds((prev) => {
+            const next = new Set(prev);
+            if (next.has(appId)) next.delete(appId);
+            else next.add(appId);
+            return next;
+        });
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
@@ -83,6 +94,7 @@ function CreateFlatDialog({ onClose }: { onClose: () => void }) {
                 name: name.trim(),
                 affiliateCode: code.trim(),
                 commissionAmount: parseFloat(amount || "0"),
+                appIds: [...appIds] as Id<"apps">[],
             });
             toast.success("Flat-Affiliate angelegt.");
             onClose();
@@ -141,6 +153,7 @@ function CreateFlatDialog({ onClose }: { onClose: () => void }) {
                             className="w-full bg-surface2 border border-border rounded-xl px-4 py-3 text-primary focus:outline-none focus:border-accent focus:ring-1 focus:ring-accent transition-all disabled:opacity-50"
                         />
                     </div>
+                    <AppChipSelector apps={apps} selected={appIds} onToggle={toggleApp} disabled={saving} />
                     <div className="flex gap-3 pt-2">
                         <button
                             type="button"
@@ -164,14 +177,23 @@ function CreateFlatDialog({ onClose }: { onClose: () => void }) {
     );
 }
 
-function EditAffiliateDialog({ row, onClose }: { row: AffiliateRow; onClose: () => void }) {
+function EditAffiliateDialog({ row, apps, onClose }: { row: AffiliateRow; apps: AppOption[] | undefined; onClose: () => void }) {
     const updateProfile = useMutation(api.affiliate_profiles.mutations.update);
     const [name, setName] = useState(row.name === "—" ? "" : row.name);
     const [code, setCode] = useState(row.affiliateCode);
     const [commissionType, setCommissionType] = useState<CommissionType>(row.commissionType);
     const [amount, setAmount] = useState(row.commissionAmount.toString());
     const [isActive, setIsActive] = useState(row.isActive);
+    const [appIds, setAppIds] = useState<Set<string>>(new Set(row.appIds));
     const [saving, setSaving] = useState(false);
+
+    const toggleApp = (appId: Id<"apps">) =>
+        setAppIds((prev) => {
+            const next = new Set(prev);
+            if (next.has(appId)) next.delete(appId);
+            else next.add(appId);
+            return next;
+        });
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
@@ -184,6 +206,7 @@ function EditAffiliateDialog({ row, onClose }: { row: AffiliateRow; onClose: () 
                 commissionAmount: parseFloat(amount || "0"),
                 isActive,
                 name: row.isStandalone ? name.trim() : undefined,
+                appIds: [...appIds] as Id<"apps">[],
             });
             toast.success("Affiliate gespeichert.");
             onClose();
@@ -258,6 +281,7 @@ function EditAffiliateDialog({ row, onClose }: { row: AffiliateRow; onClose: () 
                             />
                         </div>
                     </div>
+                    <AppChipSelector apps={apps} selected={appIds} onToggle={toggleApp} disabled={saving} />
                     <div className="flex items-center gap-3">
                         <button
                             type="button"
@@ -304,14 +328,21 @@ export default function AffiliatesAdminPage() {
     const [from, setFrom] = useState(defaultFrom);
     const [to, setTo] = useState(today);
     const [environment, setEnvironment] = useState<"PRODUCTION" | "SANDBOX">("PRODUCTION");
+    const [appFilter, setAppFilter] = useState<Id<"apps"> | "all">("all");
 
     const fromMs = useMemo(() => isoToStartOfDayMs(from), [from]);
     const toMs = useMemo(() => isoToEndOfDayMs(to), [to]);
 
+    const apps = useQuery(api.apps.queries.getAccessibleApps, isAuthenticated ? {} : "skip");
+
     const rows = useQuery(
         api.affiliate_profiles.queries.getAllWithStats,
-        isAuthenticated ? { fromMs, toMs, environment } : "skip",
+        isAuthenticated
+            ? { fromMs, toMs, environment, appId: appFilter === "all" ? undefined : appFilter }
+            : "skip",
     );
+
+    const appName = (appId: Id<"apps">) => apps?.find((a) => a._id === appId)?.name ?? "?";
 
     const removeStandalone = useMutation(api.affiliate_profiles.mutations.removeStandalone);
 
@@ -336,6 +367,16 @@ export default function AffiliatesAdminPage() {
                     <p className="text-secondary">Alle Affiliates und ihre Performance im Überblick.</p>
                 </div>
                 <div className="flex items-center gap-3">
+                    <select
+                        value={appFilter}
+                        onChange={(e) => setAppFilter(e.target.value as Id<"apps"> | "all")}
+                        className="bg-surface2 border border-border rounded-full px-3 py-1.5 text-xs font-medium text-secondary focus:outline-none focus:border-accent transition-all"
+                    >
+                        <option value="all">Alle Apps</option>
+                        {apps?.map((app) => (
+                            <option key={app._id} value={app._id}>{app.name}</option>
+                        ))}
+                    </select>
                     <button
                         onClick={() => setEnvironment((e) => (e === "PRODUCTION" ? "SANDBOX" : "PRODUCTION"))}
                         className={`flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-medium border transition-all ${environment === "SANDBOX"
@@ -374,6 +415,7 @@ export default function AffiliatesAdminPage() {
                             <tr className="border-b border-border bg-surface2/30">
                                 <th className="text-left px-4 py-3 text-secondary font-medium">Name</th>
                                 <th className="text-left px-4 py-3 text-secondary font-medium">Code</th>
+                                <th className="text-left px-4 py-3 text-secondary font-medium">Apps</th>
                                 <th className="text-left px-4 py-3 text-secondary font-medium">Typ</th>
                                 <th className="text-right px-4 py-3 text-secondary font-medium">Betrag</th>
                                 <th className="text-left px-4 py-3 text-secondary font-medium">Status</th>
@@ -402,6 +444,15 @@ export default function AffiliatesAdminPage() {
                                         {row.email && <span className="block text-xs text-secondary">{row.email}</span>}
                                     </td>
                                     <td className="px-4 py-3 font-mono text-primary">{row.affiliateCode}</td>
+                                    <td className="px-4 py-3">
+                                        {row.appIds.length === 0 ? (
+                                            <span className="text-xs font-medium px-2 py-1 rounded-full bg-red-500/20 text-red-400">Keine</span>
+                                        ) : (
+                                            <span className="text-xs text-secondary">
+                                                {row.appIds.map((id) => appName(id)).join(", ")}
+                                            </span>
+                                        )}
+                                    </td>
                                     <td className="px-4 py-3">
                                         <span className={`text-xs font-medium px-2 py-1 rounded-full ${row.commissionType === "flat"
                                             ? "bg-orange-500/20 text-orange-400"
@@ -460,8 +511,8 @@ export default function AffiliatesAdminPage() {
                 </>
             )}
 
-            {creating && <CreateFlatDialog onClose={() => setCreating(false)} />}
-            {editing && <EditAffiliateDialog row={editing} onClose={() => setEditing(null)} />}
+            {creating && <CreateFlatDialog apps={apps} onClose={() => setCreating(false)} />}
+            {editing && <EditAffiliateDialog row={editing} apps={apps} onClose={() => setEditing(null)} />}
         </div>
     );
 }
