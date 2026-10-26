@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Script from "next/script";
 import { Inter } from "next/font/google";
 import "./globals.css";
 import { ClerkProvider } from "@clerk/nextjs";
@@ -38,6 +39,14 @@ export default function RootLayout({
                         <AdminFloatingButtons />
                         <Toaster position="bottom-right" theme="dark" />
                     </ConvexClientProvider>
+                    {process.env.NODE_ENV === "production" && (
+                        <Script
+                            src="https://analytics.leonardogranetto.com/stats"
+                            data-website-id="9bb8a627-585f-44ca-9c2b-23a5b5df66a9"
+                            data-domains="northbyte.studio,www.northbyte.studio"
+                            strategy="afterInteractive"
+                        />
+                    )}
                 </body>
             </html>
         </ClerkProvider>
