@@ -1,5 +1,6 @@
 import { mutation } from "../_generated/server";
 import { v } from "convex/values";
+import { requireServer } from "../lib/auth";
 
 export const create = mutation({
     args: {
@@ -52,10 +53,7 @@ export const createFromService = mutation({
         postizPostId: v.optional(v.string()),
     },
     handler: async (ctx, args) => {
-        const secret = process.env.INTERNAL_API_SECRET;
-        if (!secret || args.internalKey !== secret) {
-            throw new Error("Unauthorized");
-        }
+        requireServer(args.internalKey);
 
         const account = await ctx.db.get(args.accountId);
         if (!account) throw new Error("Account not found.");

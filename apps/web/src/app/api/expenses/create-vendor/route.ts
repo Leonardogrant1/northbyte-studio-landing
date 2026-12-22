@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { ConvexHttpClient } from "convex/browser";
 import { api } from "@repo/backend/convex/_generated/api";
+import { convexServerSecret } from "@/lib/convex/server-secret";
 
 const convex = new ConvexHttpClient(process.env.NEXT_PUBLIC_CONVEX_URL!);
 
@@ -16,7 +17,7 @@ export async function POST(request: NextRequest) {
             );
         }
 
-        const vendorId = await convex.mutation(api.vendors.mutations.create, { name });
+        const vendorId = await convex.mutation(api.vendors.mutations.create, { serverSecret: convexServerSecret(), name });
 
         return NextResponse.json(
             { success: true, vendorId, message: "Vendor created successfully" },

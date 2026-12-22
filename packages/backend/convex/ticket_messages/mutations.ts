@@ -1,5 +1,6 @@
 import { mutation } from "../_generated/server";
 import { v } from "convex/values";
+import { serverArgs, requireServer } from "../lib/auth";
 import { getCallerAndTicket } from "../tickets/_helpers";
 
 // Send a message from a support/admin user. Sets waitingOn to "user" automatically.
@@ -31,12 +32,13 @@ export const send = mutation({
 // Called from the public /api/tickets/message route.
 // Sets waitingOn back to "support" automatically.
 export const sendFromUser = mutation({
-  args: {
+  args: { ...serverArgs,
     ticketNumber: v.number(),
     body:         v.string(),
     assets:       v.optional(v.array(v.string())),
   },
   handler: async (ctx, args) => {
+        requireServer(args.serverSecret);
     const ticket = await ctx.db
       .query("tickets")
       .withIndex("by_number", (q) => q.eq("ticketNumber", args.ticketNumber))

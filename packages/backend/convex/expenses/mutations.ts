@@ -1,8 +1,9 @@
 import { mutation } from "../_generated/server";
 import { v } from "convex/values";
+import { optionalServerArgs, requireAdminOrServer } from "../lib/auth";
 
 export const create = mutation({
-    args: {
+    args: { ...optionalServerArgs,
         description: v.string(),
         vendor_invoice_id: v.optional(v.string()),
         vendor_receipt_id: v.optional(v.string()),
@@ -16,6 +17,7 @@ export const create = mutation({
         urls: v.optional(v.array(v.string())),
     },
     handler: async (ctx, args) => {
+        await requireAdminOrServer(ctx, args.serverSecret);
         let existingExpense = null;
 
         if (args.vendor_invoice_id) {
@@ -68,8 +70,9 @@ export const create = mutation({
 });
 
 export const remove = mutation({
-    args: { id: v.id("expenses") },
+    args: { ...optionalServerArgs, id: v.id("expenses") },
     handler: async (ctx, args) => {
+        await requireAdminOrServer(ctx, args.serverSecret);
         await ctx.db.delete(args.id);
     },
 });

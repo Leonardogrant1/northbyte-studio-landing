@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import nodemailer from "nodemailer";
 import { ConvexHttpClient } from "convex/browser";
 import { api } from "@repo/backend/convex/_generated/api";
+import { convexServerSecret } from "@/lib/convex/server-secret";
 
 const convex = new ConvexHttpClient(process.env.NEXT_PUBLIC_CONVEX_URL!);
 
@@ -30,7 +31,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: `App not found: ${appSlug}` }, { status: 400 });
     }
 
-    const { ticketId, ticketNumber, messageId } = await convex.mutation(api.tickets.mutations.create, {
+    const { ticketId, ticketNumber, messageId } = await convex.mutation(api.tickets.mutations.create, { serverSecret: convexServerSecret(),
       appId:          app._id,
       externalUserId: userId,
       email,

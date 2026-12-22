@@ -1,8 +1,11 @@
 import { query } from "../_generated/server";
+import { v } from "convex/values";
+import { serverArgs, requireServer } from "../lib/auth";
 
 export const getWithPostizId = query({
-    args: {},
-    handler: async (ctx) => {
+    args: { ...serverArgs },
+    handler: async (ctx, args) => {
+        requireServer(args.serverSecret);
         const accounts = await ctx.db.query("social_accounts").collect();
         return accounts.filter((a) => a.postizId !== undefined && a.postizId !== null);
     },

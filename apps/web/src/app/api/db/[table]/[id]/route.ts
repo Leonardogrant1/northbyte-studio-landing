@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { ConvexHttpClient } from "convex/browser";
 import { api } from "@repo/backend/convex/_generated/api";
+import { convexServerSecret } from "@/lib/convex/server-secret";
 import { checkInternalApiSecret } from "@/lib/internal-auth";
 
 const convex = new ConvexHttpClient(process.env.NEXT_PUBLIC_CONVEX_URL!);
@@ -31,7 +32,7 @@ export async function GET(
     }
 
     try {
-        const record = await convex.query(api.generic.queries.getById, { id });
+        const record = await convex.query(api.generic.queries.getById, { serverSecret: convexServerSecret(), id });
 
         if (!record) {
             return NextResponse.json({ error: "Record not found" }, { status: 404 });
@@ -61,7 +62,7 @@ export async function PATCH(
     try {
         const patch = await request.json();
 
-        const record = await convex.mutation(api.generic.mutations.updateById, { id, patch });
+        const record = await convex.mutation(api.generic.mutations.updateById, { serverSecret: convexServerSecret(), id, patch });
 
         return NextResponse.json({ success: true, record }, { status: 200 });
     } catch (error) {

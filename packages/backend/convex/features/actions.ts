@@ -1,13 +1,13 @@
 "use node";
 
-import { action } from "../_generated/server";
+import { internalAction } from "../_generated/server";
 import { v } from "convex/values";
-import { api } from "../_generated/api";
+import { api, internal } from "../_generated/api";
 import { Doc } from "../_generated/dataModel";
 import nodemailer from "nodemailer";
 
 // Notify subscribers when a feature is completed
-export const notifySubscribers = action({
+export const notifySubscribers = internalAction({
     args: {
         featureId: v.id("features"),
         newStatus: v.string(),
@@ -32,7 +32,7 @@ export const notifySubscribers = action({
 
         // Get all subscribers
         const subscribers: Doc<"featureSubscribers">[] = await ctx.runQuery(
-            api.features.queries.getSubscribers,
+            internal.features.queries.getSubscribers,
             { featureId: args.featureId }
         );
 

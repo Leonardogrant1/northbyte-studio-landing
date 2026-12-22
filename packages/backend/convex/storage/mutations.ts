@@ -1,5 +1,6 @@
 import { mutation } from "../_generated/server";
 import { v } from "convex/values";
+import { requireUser } from "../lib/auth";
 import { Id } from "../_generated/dataModel";
 
 /**
@@ -9,6 +10,7 @@ import { Id } from "../_generated/dataModel";
 export const generateUploadUrl = mutation({
     args: {},
     handler: async (ctx) => {
+        await requireUser(ctx);
         return await ctx.storage.generateUploadUrl();
     },
 });
@@ -21,6 +23,7 @@ export const deleteFile = mutation({
         storageId: v.id("_storage"),
     },
     handler: async (ctx, args) => {
+        await requireUser(ctx);
         await ctx.storage.delete(args.storageId);
         return { success: true };
     },

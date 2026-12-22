@@ -1,11 +1,27 @@
 import { query } from "../_generated/server";
 import { v } from "convex/values";
+import { Doc } from "../_generated/dataModel";
+import { isAdmin } from "../lib/auth";
+
+// Nicht-Admins (und anonyme Aufrufer) bekommen die App-Dokumente ohne
+// Analytics-Konfiguration und verschlüsselte API-Schlüssel.
+function sanitize(app: Doc<"apps">): Doc<"apps"> {
+    // undefined-Felder entfernt Convex beim Serialisieren.
+    return {
+        ...app,
+        revenueCatApiKeyEncrypted: undefined,
+        postHogApiKeyEncrypted: undefined,
+        revenueCatProjectId: undefined,
+        postHogProjectId: undefined,
+    };
+}
 
 // Get all apps
 export const getAll = query({
     args: {},
     handler: async (ctx) => {
-        return await ctx.db.query("apps").collect();
+        const apps = await ctx.db.query("apps").collect();
+        return (await isAdmin(ctx)) ? apps : apps.map(sanitize);
     },
 });
 
@@ -33,7 +49,7 @@ export const getAccessibleApps = query({
             .collect();
 
         const apps = await Promise.all(assignments.map((a) => ctx.db.get(a.appId)));
-        return apps.filter((a): a is NonNullable<typeof a> => a !== null);
+        return apps.filter((a): a is NonNullable<typeof a> => a !== null).map(sanitize);
     },
 });
 
@@ -72,7 +88,9 @@ export const getAllForPublic = query({
 export const getById = query({
     args: { appId: v.id("apps") },
     handler: async (ctx, args) => {
-        return await ctx.db.get(args.appId);
+        const app = await ctx.db.get(args.appId);
+        if (!app) return null;
+        return (await isAdmin(ctx)) ? app : sanitize(app);
     },
 });
 
@@ -80,10 +98,11 @@ export const getById = query({
 export const getByStatus = query({
     args: { status: v.string() },
     handler: async (ctx, args) => {
-        return await ctx.db
+        const apps = await ctx.db
             .query("apps")
             .filter((q) => q.eq(q.field("status"), args.status))
             .collect();
+        return apps.map(sanitize);
     },
 });
 
@@ -92,9 +111,10 @@ export const getByName = query({
     args: { name: v.string() },
     handler: async (ctx, args) => {
         const allApps = await ctx.db.query("apps").collect();
-        return allApps.find(
+        const app = allApps.find(
             (app) => app.name.toLowerCase() === args.name.toLowerCase()
-        ) || null;
+        );
+        return app ? sanitize(app) : null;
     },
 });
 
@@ -103,9 +123,8 @@ export const getBySlug = query({
     args: { slug: v.string() },
     handler: async (ctx, args) => {
         const allApps = await ctx.db.query("apps").collect();
-        return allApps.find(
-            (app) => app.slug === args.slug
-        ) || null;
+        const app = allApps.find((app) => app.slug === args.slug);
+        return app ? sanitize(app) : null;
     },
 });
 

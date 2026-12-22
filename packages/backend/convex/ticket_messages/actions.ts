@@ -2,7 +2,7 @@
 
 import { action } from "../_generated/server";
 import { v } from "convex/values";
-import { api } from "../_generated/api";
+import { api, internal } from "../_generated/api";
 import nodemailer from "nodemailer";
 
 // Sends a support message and emails info@northbyte.studio with the ticket context.
@@ -27,7 +27,7 @@ export const sendWithNotification = action({
     // Backfill messageId for old tickets that don't have one yet
     const messageId = ticket.messageId ?? `<ticket-${ticket.ticketNumber}@northbyte.studio>`;
     if (!ticket.messageId) {
-      await ctx.runMutation(api.tickets.mutations.setMessageId, {
+      await ctx.runMutation(internal.tickets.mutations.setMessageId, {
         ticketId: args.ticketId,
         messageId,
       });

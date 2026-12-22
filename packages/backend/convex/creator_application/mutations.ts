@@ -1,8 +1,9 @@
 import { mutation } from "../_generated/server";
 import { v } from "convex/values";
+import { serverArgs, requireServer, requireAdmin } from "../lib/auth";
 
 export const create = mutation({
-    args: {
+    args: { ...serverArgs,
         app_id: v.id("apps"),
         name: v.string(),
         email: v.string(),
@@ -13,6 +14,7 @@ export const create = mutation({
         description: v.optional(v.union(v.string(), v.null())),
     },
     handler: async (ctx, args) => {
+        requireServer(args.serverSecret);
         return await ctx.db.insert("creator_application", {
             app_id: args.app_id,
             name: args.name,
@@ -30,6 +32,7 @@ export const create = mutation({
 export const deleteRejected = mutation({
     args: { appId: v.id("apps") },
     handler: async (ctx, args) => {
+        await requireAdmin(ctx);
         const rejected = await ctx.db
             .query("creator_application")
             .filter((q) =>

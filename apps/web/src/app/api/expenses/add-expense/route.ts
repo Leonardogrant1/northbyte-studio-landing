@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { ConvexHttpClient } from "convex/browser";
 import { api } from "@repo/backend/convex/_generated/api";
+import { convexServerSecret } from "@/lib/convex/server-secret";
 import { Id } from "@repo/backend/convex/_generated/dataModel";
 
 const convex = new ConvexHttpClient(process.env.NEXT_PUBLIC_CONVEX_URL!);
@@ -58,7 +59,7 @@ export async function POST(request: NextRequest) {
 
         const amount_usd = await toUsd(Number(original_amount), original_currency);
 
-        const expenseId = await convex.mutation(api.expenses.mutations.create, {
+        const expenseId = await convex.mutation(api.expenses.mutations.create, { serverSecret: convexServerSecret(),
             description,
             vendor_invoice_id,
             vendor_receipt_id,

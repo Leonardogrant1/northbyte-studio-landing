@@ -36,8 +36,17 @@ export interface ScheduledPost {
     scheduledAt?: number;
 }
 
+// Server-Secret für Convex (lib/auth.ts: requireServer / requireAdminOrServer).
+function serverSecret(): string {
+    const secret = process.env.INTERNAL_API_SECRET;
+    if (!secret) {
+        throw new Error('INTERNAL_API_SECRET environment variable is required');
+    }
+    return secret;
+}
+
 export async function getById<T>(id: string): Promise<T | null> {
-    return await getConvexClient().query(anyApi.generic.queries.getById, { id });
+    return await getConvexClient().query(anyApi.generic.queries.getById, { id, serverSecret: serverSecret() });
 }
 
 export async function getLastScheduledPosts(
@@ -45,6 +54,7 @@ export async function getLastScheduledPosts(
     limit = 10
 ): Promise<ScheduledPost[]> {
     return await getConvexClient().query(anyApi.posts.queries.getLastScheduledByAccount, {
+        serverSecret: serverSecret(),
         accountId,
         limit,
     });

@@ -2,6 +2,7 @@ import { timingSafeEqual } from "crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { ConvexHttpClient } from "convex/browser";
 import { api } from "@repo/backend/convex/_generated/api";
+import { convexServerSecret } from "@/lib/convex/server-secret";
 
 const convex = new ConvexHttpClient(process.env.NEXT_PUBLIC_CONVEX_URL!);
 
@@ -72,7 +73,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ received: true }, { status: 200 });
     }
 
-    await convex.mutation(api.affiliate_referral.mutations.handleRevenueCatEvent, {
+    await convex.mutation(api.affiliate_referral.mutations.handleRevenueCatEvent, { serverSecret: convexServerSecret(),
       rcAppId: event.app_id,
       appUserId: event.app_user_id,
       event: event.type as HandledEvent,

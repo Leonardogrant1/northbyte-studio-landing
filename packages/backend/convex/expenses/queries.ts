@@ -1,19 +1,22 @@
 import { query } from "../_generated/server";
 import { v } from "convex/values";
+import { optionalServerArgs, requireAdminOrServer } from "../lib/auth";
 
 export const getAll = query({
-    args: {},
-    handler: async (ctx) => {
+    args: { ...optionalServerArgs },
+    handler: async (ctx, args) => {
+        await requireAdminOrServer(ctx, args.serverSecret);
         return await ctx.db.query("expenses").collect();
     },
 });
 
 export const getByDateRange = query({
-    args: {
+    args: { ...optionalServerArgs,
         startDate: v.string(),
         endDate: v.string(),
     },
-    handler: async (ctx, { startDate, endDate }) => {
+    handler: async (ctx, { serverSecret, startDate, endDate }) => {
+        await requireAdminOrServer(ctx, serverSecret);
         const expenses = await ctx.db.query("expenses").collect();
         const filtered = expenses.filter((e) => {
             const d = e.date.slice(0, 10);

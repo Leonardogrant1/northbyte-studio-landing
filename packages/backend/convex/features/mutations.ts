@@ -1,6 +1,7 @@
 import { mutation } from "../_generated/server";
 import { v } from "convex/values";
-import { api } from "../_generated/api";
+import { requireAdmin } from "../lib/auth";
+import { internal } from "../_generated/api";
 
 // Create a new feature
 export const create = mutation({
@@ -30,6 +31,7 @@ export const update = mutation({
         status: v.optional(v.string()),
     },
     handler: async (ctx, args) => {
+        await requireAdmin(ctx);
         const { featureId, ...updates } = args;
 
         // Get current feature to check if status is changing to "completed"
@@ -49,7 +51,7 @@ export const update = mutation({
         // Notify subscribers if status changed to "completed"
         if (newStatus && newStatus === "completed" && oldStatus !== "completed") {
             // Schedule notification (don't await to avoid blocking)
-            ctx.scheduler.runAfter(0, api.features.actions.notifySubscribers, {
+            ctx.scheduler.runAfter(0, internal.features.actions.notifySubscribers, {
                 featureId: featureId,
                 newStatus: newStatus,
             });
@@ -120,6 +122,7 @@ export const unsubscribe = mutation({
 export const remove = mutation({
     args: { featureId: v.id("features") },
     handler: async (ctx, args) => {
+        await requireAdmin(ctx);
         await ctx.db.delete(args.featureId);
     },
 });

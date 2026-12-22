@@ -2,6 +2,7 @@
 
 import { action } from "../_generated/server";
 import { v } from "convex/values";
+import { requireUserInAction } from "../lib/auth";
 import { Id } from "../_generated/dataModel";
 
 /**
@@ -19,6 +20,7 @@ export const uploadFiles = action({
         ),
     },
     handler: async (ctx, args) => {
+        await requireUserInAction(ctx);
         // Validate: maximum 2 files (logo + thumbnail)
         if (args.files.length > 2) {
             throw new Error("Maximum 2 files allowed (logo and thumbnail)");

@@ -1,11 +1,12 @@
 import { mutation } from "../_generated/server";
 import { v } from "convex/values";
+import { serverArgs, requireServer } from "../lib/auth";
 
 // Public — called from external app landing pages via POST /api/affiliate/lead/view.
 // Looks up the app by slug and the affiliate profile by code, then upserts the lead:
 // repeat visits in the same session bump viewCount instead of creating new rows.
 export const logView = mutation({
-  args: {
+  args: { ...serverArgs,
     appSlug: v.string(),
     affiliateCode: v.string(),
     sessionId: v.string(),
@@ -13,6 +14,7 @@ export const logView = mutation({
     country: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
+        requireServer(args.serverSecret);
     const app = await ctx.db
       .query("apps")
       .filter((q) => q.eq(q.field("slug"), args.appSlug))
@@ -66,12 +68,13 @@ export const logView = mutation({
 // Public — called via POST /api/affiliate/lead/store-click.
 // Upgrades all leads of the session (for this app) once it heads to a store. Idempotent.
 export const markStoreClick = mutation({
-  args: {
+  args: { ...serverArgs,
     appSlug: v.string(),
     sessionId: v.string(),
     platform: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
+        requireServer(args.serverSecret);
     const app = await ctx.db
       .query("apps")
       .filter((q) => q.eq(q.field("slug"), args.appSlug))

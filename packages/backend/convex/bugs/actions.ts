@@ -1,12 +1,12 @@
 "use node";
-import { action } from "../_generated/server.js";
+import { internalAction } from "../_generated/server.js";
 import { v } from "convex/values";
-import { api } from "../_generated/api.js";
+import { api, internal } from "../_generated/api.js";
 import { Id, Doc } from "../_generated/dataModel.js";
 import nodemailer from "nodemailer";
 
 // Notify subscribers when a bug is resolved
-export const notifySubscribers = action({
+export const notifySubscribers = internalAction({
     args: {
         bugId: v.id("bugs"),
         newStatus: v.string(),
@@ -31,7 +31,7 @@ export const notifySubscribers = action({
 
         // Get all subscribers
         const subscribers: Doc<"bugSubscribers">[] = await ctx.runQuery(
-            api.bugs.queries.getSubscribers,
+            internal.bugs.queries.getSubscribers,
             { bugId: args.bugId }
         );
 

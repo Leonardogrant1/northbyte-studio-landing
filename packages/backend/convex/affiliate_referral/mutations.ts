@@ -1,5 +1,6 @@
 import { mutation } from "../_generated/server";
 import { v } from "convex/values";
+import { serverArgs, requireServer } from "../lib/auth";
 
 const eventType = v.union(
   v.literal("INITIAL_PURCHASE"),
@@ -14,7 +15,7 @@ const eventType = v.union(
 // Public — called from external app backends via POST /api/affiliate/track.
 // Looks up the app by slug and the affiliate profile by code, then records the referral.
 export const track = mutation({
-  args: {
+  args: { ...serverArgs,
     appSlug: v.string(),
     affiliateCode: v.string(),
     appUserId: v.optional(v.string()),
@@ -22,6 +23,7 @@ export const track = mutation({
     environment: v.union(v.literal("PRODUCTION"), v.literal("SANDBOX")),
   },
   handler: async (ctx, args) => {
+        requireServer(args.serverSecret);
     const app = await ctx.db
       .query("apps")
       .filter((q) => q.eq(q.field("slug"), args.appSlug))
@@ -56,7 +58,7 @@ export const track = mutation({
 // Finds the referral by revenueCatUserId + appSlug and updates status/payment data.
 // Idempotent: repeated calls for the same event are no-ops.
 export const handleUpdate = mutation({
-  args: {
+  args: { ...serverArgs,
     appSlug: v.string(),
     revenueCatUserId: v.string(),
     event: eventType,
@@ -67,6 +69,7 @@ export const handleUpdate = mutation({
     priceUsd: v.optional(v.number()),
   },
   handler: async (ctx, args) => {
+        requireServer(args.serverSecret);
     const app = await ctx.db
       .query("apps")
       .filter((q) => q.eq(q.field("slug"), args.appSlug))
@@ -124,7 +127,7 @@ export const handleUpdate = mutation({
 //   - RENEWAL + isTrialConversion true         → trial converted to paid (first real charge)
 // RENEWAL without isTrialConversion is ignored (no commission on subsequent renewals).
 export const handleRevenueCatEvent = mutation({
-  args: {
+  args: { ...serverArgs,
     rcAppId: v.string(),
     appUserId: v.string(),
     event: eventType,
@@ -151,6 +154,7 @@ export const handleRevenueCatEvent = mutation({
     )),
   },
   handler: async (ctx, args) => {
+        requireServer(args.serverSecret);
     // 1. App lookup — try App Store first, then Play Store
     let app = await ctx.db
       .query("apps")

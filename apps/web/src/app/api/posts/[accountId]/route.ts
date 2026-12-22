@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { ConvexHttpClient } from "convex/browser";
 import { api } from "@repo/backend/convex/_generated/api";
+import { convexServerSecret } from "@/lib/convex/server-secret";
 import { Id } from "@repo/backend/convex/_generated/dataModel";
 
 const convex = new ConvexHttpClient(process.env.NEXT_PUBLIC_CONVEX_URL!);
@@ -21,7 +22,7 @@ export async function GET(
             );
         }
 
-        const posts = await convex.query(api.posts.queries.getReadyToPostByAccount, {
+        const posts = await convex.query(api.posts.queries.getReadyToPostByAccount, { serverSecret: convexServerSecret(),
             accountId: accountId as Id<"social_accounts">,
         });
 

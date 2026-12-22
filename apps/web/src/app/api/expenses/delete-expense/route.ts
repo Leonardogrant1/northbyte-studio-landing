@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { ConvexHttpClient } from "convex/browser";
 import { api } from "@repo/backend/convex/_generated/api";
+import { convexServerSecret } from "@/lib/convex/server-secret";
 import { Id } from "@repo/backend/convex/_generated/dataModel";
 
 const convex = new ConvexHttpClient(process.env.NEXT_PUBLIC_CONVEX_URL!);
@@ -17,7 +18,7 @@ export async function DELETE(request: NextRequest) {
             );
         }
 
-        await convex.mutation(api.expenses.mutations.remove, {
+        await convex.mutation(api.expenses.mutations.remove, { serverSecret: convexServerSecret(),
             id: id as Id<"expenses">
         });
 

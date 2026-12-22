@@ -1,11 +1,12 @@
-import { mutation } from "../_generated/server";
+import { mutation, internalMutation } from "../_generated/server";
 import { v } from "convex/values";
+import { serverArgs, requireServer } from "../lib/auth";
 import { getCallerAndTicket } from "./_helpers";
 
 // Public-facing — no auth check. Called from Next.js API route via ConvexHttpClient.
 // Atomically increments the ticket counter and inserts the ticket.
 export const create = mutation({
-  args: {
+  args: { ...serverArgs,
     appId:          v.id("apps"),
     externalUserId: v.string(),
     email:          v.optional(v.string()),
@@ -14,6 +15,7 @@ export const create = mutation({
     assets:         v.optional(v.array(v.string())),
   },
   handler: async (ctx, args) => {
+        requireServer(args.serverSecret);
     // Atomic counter increment
     const counter = await ctx.db.query("ticket_counter").first();
     let ticketNumber: number;
@@ -47,7 +49,7 @@ export const create = mutation({
 });
 
 // Internal — backfill messageId for old tickets that were created before email threading was added.
-export const setMessageId = mutation({
+export const setMessageId = internalMutation({
   args: { ticketId: v.id("tickets"), messageId: v.string() },
   handler: async (ctx, args) => {
     await ctx.db.patch(args.ticketId, { messageId: args.messageId });
@@ -78,11 +80,12 @@ export const reopen = mutation({
 
 // Public-facing or admin — append assets to a ticket.
 export const addAssets = mutation({
-  args: {
+  args: { ...serverArgs,
     ticketNumber: v.number(),
     assets:       v.array(v.string()),
   },
   handler: async (ctx, args) => {
+        requireServer(args.serverSecret);
     const ticket = await ctx.db
       .query("tickets")
       .withIndex("by_number", (q) => q.eq("ticketNumber", args.ticketNumber))

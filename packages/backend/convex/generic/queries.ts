@@ -1,25 +1,29 @@
 import { query } from "../_generated/server";
 import { v } from "convex/values";
+import { optionalServerArgs, requireAdminOrServer } from "../lib/auth";
 import { TableNames } from "../_generated/dataModel";
 
 export const getAll = query({
-    args: { table: v.string() },
+    args: { ...optionalServerArgs, table: v.string() },
     handler: async (ctx, args) => {
+        await requireAdminOrServer(ctx, args.serverSecret);
         return await ctx.db.query(args.table as TableNames).collect();
     },
 });
 
 export const getById = query({
-    args: { id: v.string() },
+    args: { ...optionalServerArgs, id: v.string() },
     handler: async (ctx, args) => {
+        await requireAdminOrServer(ctx, args.serverSecret);
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         return await ctx.db.get(args.id as any);
     },
 });
 
 export const findByField = query({
-    args: { table: v.string(), field: v.string(), value: v.optional(v.any()), exists: v.optional(v.boolean()) },
+    args: { ...optionalServerArgs, table: v.string(), field: v.string(), value: v.optional(v.any()), exists: v.optional(v.boolean()) },
     handler: async (ctx, args) => {
+        await requireAdminOrServer(ctx, args.serverSecret);
         const records = await ctx.db.query(args.table as TableNames).collect();
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         return records.filter((r: any) => {
@@ -34,7 +38,7 @@ export const findByField = query({
 
 // Each condition: { field, value } for equality or { field, exists: true/false } for null-check
 export const findByFilters = query({
-    args: {
+    args: { ...optionalServerArgs,
         table: v.string(),
         conditions: v.array(
             v.union(
@@ -46,6 +50,7 @@ export const findByFilters = query({
         ),
     },
     handler: async (ctx, args) => {
+        await requireAdminOrServer(ctx, args.serverSecret);
         const records = await ctx.db.query(args.table as TableNames).collect();
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         return records.filter((r: any) =>

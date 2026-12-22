@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { ConvexHttpClient } from "convex/browser";
 import { api } from "@repo/backend/convex/_generated/api";
+import { convexServerSecret } from "@/lib/convex/server-secret";
 import { checkInternalApiSecret } from "@/lib/internal-auth";
 
 const convex = new ConvexHttpClient(process.env.NEXT_PUBLIC_CONVEX_URL!);
@@ -91,12 +92,12 @@ export async function GET(
                 return { field: f, value: v };
             });
 
-            const raw = await convex.query(api.generic.queries.findByFilters, { table, conditions });
+            const raw = await convex.query(api.generic.queries.findByFilters, { serverSecret: convexServerSecret(), table, conditions });
             return NextResponse.json({ success: true, records: applyLimit(applySorting(raw, sort), limit) }, { status: 200 });
         }
 
         if (field && (value !== null || exists !== null)) {
-            const raw = await convex.query(api.generic.queries.findByField, {
+            const raw = await convex.query(api.generic.queries.findByField, { serverSecret: convexServerSecret(),
                 table,
                 field,
                 ...(exists !== null ? { exists: exists === "true" } : { value }),
@@ -104,7 +105,7 @@ export async function GET(
             return NextResponse.json({ success: true, records: applyLimit(applySorting(raw, sort), limit) }, { status: 200 });
         }
 
-        const raw = await convex.query(api.generic.queries.getAll, { table });
+        const raw = await convex.query(api.generic.queries.getAll, { serverSecret: convexServerSecret(), table });
         return NextResponse.json({ success: true, records: applyLimit(applySorting(raw, sort), limit) }, { status: 200 });
     } catch (error) {
         console.error(`Error querying table '${table}':`, error);
@@ -149,13 +150,13 @@ export async function PATCH(
                 }
                 return { field: f, value: v };
             });
-            records = await convex.query(api.generic.queries.findByFilters, { table, conditions }) as { _id: string }[];
+            records = await convex.query(api.generic.queries.findByFilters, { serverSecret: convexServerSecret(), table, conditions }) as { _id: string }[];
         } else {
-            records = await convex.query(api.generic.queries.getAll, { table }) as { _id: string }[];
+            records = await convex.query(api.generic.queries.getAll, { serverSecret: convexServerSecret(), table }) as { _id: string }[];
         }
 
         await Promise.all(
-            records.map((r) => convex.mutation(api.generic.mutations.updateById, { id: r._id, patch }))
+            records.map((r) => convex.mutation(api.generic.mutations.updateById, { serverSecret: convexServerSecret(), id: r._id, patch }))
         );
 
         return NextResponse.json({ success: true, updated: records.length }, { status: 200 });

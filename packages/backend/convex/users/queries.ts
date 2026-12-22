@@ -34,6 +34,17 @@ export const getByIdInternal = internalQuery({
   },
 });
 
+// Internal query: user by Clerk ID (Auth-Prüfung in Actions, siehe lib/auth.ts)
+export const getByClerkIdInternal = internalQuery({
+  args: { clerkId: v.string() },
+  handler: async (ctx, args) => {
+    return await ctx.db
+      .query("users")
+      .withIndex("by_clerk", (q) => q.eq("clerkId", args.clerkId))
+      .first();
+  },
+});
+
 // Admin-only — returns all registered users for dropdowns etc.
 export const getAllUsers = query({
   args: {},

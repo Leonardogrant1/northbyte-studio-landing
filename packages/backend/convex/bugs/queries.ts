@@ -1,4 +1,4 @@
-import { query } from "../_generated/server";
+import { query, internalQuery } from "../_generated/server";
 import { v } from "convex/values";
 
 // Get all bugs for an app, sorted by upvotes (descending)
@@ -57,7 +57,7 @@ export const getTopByUpvotes = query({
 });
 
 // Get subscribers for a bug
-export const getSubscribers = query({
+export const getSubscribers = internalQuery({
     args: { bugId: v.id("bugs") },
     handler: async (ctx, args) => {
         return await ctx.db

@@ -1,5 +1,6 @@
 import { mutation } from "../_generated/server.js";
 import { v } from "convex/values";
+import { requireAdmin } from "../lib/auth";
 
 // Create a new app
 export const create = mutation({
@@ -16,6 +17,7 @@ export const create = mutation({
         privacyPolicy: v.optional(v.string()),
     },
     handler: async (ctx, args) => {
+        await requireAdmin(ctx);
         // Validate slug uniqueness if provided
         if (args.slug) {
             const existingApp = await ctx.db
@@ -67,6 +69,7 @@ export const update = mutation({
         privacyPolicy:             v.optional(v.string()),
     },
     handler: async (ctx, args) => {
+        await requireAdmin(ctx);
         // Validate slug uniqueness if provided and changed
         if (args.slug !== undefined) {
             const existingApp = await ctx.db
@@ -102,6 +105,7 @@ export const update = mutation({
 export const remove = mutation({
     args: { appId: v.id("apps") },
     handler: async (ctx, args) => {
+        await requireAdmin(ctx);
         await ctx.db.delete(args.appId);
     },
 });

@@ -35,6 +35,7 @@ import type * as generic_queries from "../generic/queries.js";
 import type * as http from "../http.js";
 import type * as kling_tasks_mutations from "../kling_tasks/mutations.js";
 import type * as kling_tasks_queries from "../kling_tasks/queries.js";
+import type * as lib_auth from "../lib/auth.js";
 import type * as media_mutations from "../media/mutations.js";
 import type * as media_queries from "../media/queries.js";
 import type * as posts_mutations from "../posts/mutations.js";
@@ -97,6 +98,7 @@ declare const fullApi: ApiFromModules<{
   http: typeof http;
   "kling_tasks/mutations": typeof kling_tasks_mutations;
   "kling_tasks/queries": typeof kling_tasks_queries;
+  "lib/auth": typeof lib_auth;
   "media/mutations": typeof media_mutations;
   "media/queries": typeof media_queries;
   "posts/mutations": typeof posts_mutations;

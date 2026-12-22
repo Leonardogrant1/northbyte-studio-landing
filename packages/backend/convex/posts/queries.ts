@@ -1,10 +1,12 @@
 import { query } from "../_generated/server";
 import { v } from "convex/values";
+import { serverArgs, optionalServerArgs, requireServer, requireUserOrServer } from "../lib/auth";
 import { Id } from "../_generated/dataModel";
 
 export const getReadyToPostByAccount = query({
-    args: { accountId: v.id("social_accounts") },
+    args: { ...serverArgs, accountId: v.id("social_accounts") },
     handler: async (ctx, args) => {
+        requireServer(args.serverSecret);
         return await ctx.db
             .query("posts")
             .withIndex("by_status", (q) => q.eq("status", "ready_to_post"))
@@ -80,8 +82,9 @@ export const getRecent = query({
 });
 
 export const getLastScheduledByAccount = query({
-    args: { accountId: v.id("social_accounts"), limit: v.optional(v.number()) },
+    args: { ...optionalServerArgs, accountId: v.id("social_accounts"), limit: v.optional(v.number()) },
     handler: async (ctx, args) => {
+        await requireUserOrServer(ctx, args.serverSecret);
         return await ctx.db
             .query("posts")
             .withIndex("by_account", (q) => q.eq("accountId", args.accountId))

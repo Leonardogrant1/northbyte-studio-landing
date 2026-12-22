@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { ConvexHttpClient } from "convex/browser";
 import { api } from "@repo/backend/convex/_generated/api";
+import { convexServerSecret } from "@/lib/convex/server-secret";
 
 const convex = new ConvexHttpClient(process.env.NEXT_PUBLIC_CONVEX_URL!);
 
@@ -41,7 +42,7 @@ export async function POST(request: NextRequest) {
 
         const existingApplication = await convex.query(
             api.creator_application.queries.getByEmailAndApp,
-            { email, app_id: app._id },
+            { serverSecret: convexServerSecret(), email, app_id: app._id },
         );
         if (existingApplication) {
             return NextResponse.json(
@@ -50,7 +51,7 @@ export async function POST(request: NextRequest) {
             );
         }
 
-        const id = await convex.mutation(api.creator_application.mutations.create, {
+        const id = await convex.mutation(api.creator_application.mutations.create, { serverSecret: convexServerSecret(),
             app_id: app._id,
             name,
             email,

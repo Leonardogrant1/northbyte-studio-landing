@@ -1,6 +1,7 @@
 import { mutation } from "../_generated/server.js";
 import { v } from "convex/values";
-import { api } from "../_generated/api.js";
+import { requireAdmin } from "../lib/auth";
+import { internal } from "../_generated/api.js";
 
 // Create a new bug
 export const create = mutation({
@@ -30,6 +31,7 @@ export const update = mutation({
         status: v.optional(v.string()),
     },
     handler: async (ctx, args) => {
+        await requireAdmin(ctx);
         const { bugId, ...updates } = args;
 
         // Get current bug to check if status is changing to "resolved"
@@ -49,7 +51,7 @@ export const update = mutation({
         // Notify subscribers if status changed to "resolved"
         if (newStatus && newStatus === "resolved" && oldStatus !== "resolved") {
             // Schedule notification (don't await to avoid blocking)
-            ctx.scheduler.runAfter(0, api.bugs.actions.notifySubscribers, {
+            ctx.scheduler.runAfter(0, internal.bugs.actions.notifySubscribers, {
                 bugId: bugId,
                 newStatus: newStatus,
             });
@@ -120,6 +122,7 @@ export const unsubscribe = mutation({
 export const remove = mutation({
     args: { bugId: v.id("bugs") },
     handler: async (ctx, args) => {
+        await requireAdmin(ctx);
         await ctx.db.delete(args.bugId);
     },
 });
