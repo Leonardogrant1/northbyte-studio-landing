@@ -1,94 +1,40 @@
-"use client";
-
-import { Suspense, useEffect, useState } from "react";
+import type { Metadata } from "next";
+import { cache } from "react";
 import { notFound } from "next/navigation";
-import Image from "next/image";
-import Link from "next/link";
-import { useQuery } from "convex/react";
+import { fetchQuery } from "convex/nextjs";
 import { api } from "@repo/backend/convex/_generated/api";
 import { SupportForm } from "@/components/forms/SupportForm";
+import { PageShell } from "@/components/layout/PageShell";
 
 interface PageProps {
     params: Promise<{ slug: string }>;
 }
 
-export default function SupportPage({ params }: PageProps) {
-    const [slug, setSlug] = useState<string | null>(null);
-    
-    useEffect(() => {
-        params.then((p) => setSlug(p.slug));
-    }, [params]);
+const getApp = cache((slug: string) => fetchQuery(api.apps.queries.getBySlugForPublic, { slug }));
 
-    const appData = useQuery(
-        api.apps.queries.getBySlugForPublic,
-        slug ? { slug } : "skip"
-    );
+export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
+    const app = await getApp((await params).slug);
+    return { title: app ? `${app.name} Support | NorthByte Studio` : "Support | NorthByte Studio" };
+}
 
-    if (slug && appData === null) {
-        notFound();
-    }
-
-    if (!appData) {
-        return (
-            <main className="min-h-screen bg-background">
-                <div className="container mx-auto px-4 md:px-6 py-24 max-w-4xl">
-                    <div className="h-[400px] bg-surface2 animate-pulse rounded-3xl" />
-                </div>
-            </main>
-        );
-    }
-
-    const title = `${appData.name} Support`;
-    const description = `Need help with ${appData.name}? We're here to help. Whether you have questions about usage, want to report technical issues, or provide feedback – feel free to contact us.`;
-    const contactPrompt = `Describe your request and we'll get back to you as soon as possible.`;
+export default async function SupportPage({ params }: PageProps) {
+    const app = await getApp((await params).slug);
+    if (!app) notFound();
 
     return (
-        <main className="min-h-screen bg-background">
-            <div className="container mx-auto px-4 md:px-6 py-24 max-w-4xl">
-                {/* Header */}
-                <div className="text-center mb-16">
-                    {appData.logoUrl && (
-                        <div className="flex justify-center mb-6">
-                            <div className="relative w-20 h-20 md:w-24 md:h-24 rounded-2xl overflow-hidden bg-surface2 border border-border flex items-center justify-center">
-                                <Image
-                                    src={appData.logoUrl}
-                                    alt={`${appData.name} logo`}
-                                    fill
-                                    className="object-contain p-2"
-                                />
-                            </div>
-                        </div>
-                    )}
-                    <h1 className="text-5xl md:text-6xl font-bold mb-6">
-                        {title}
-                    </h1>
-                    <p className="text-xl text-secondary max-w-2xl mx-auto">
-                        {description}
-                    </p>
-                </div>
-
-                {/* Support Form Section */}
-                <div className="bg-surface rounded-3xl p-8 md:p-12 border border-border">
-                    <h2 className="text-2xl font-bold mb-2 text-center max-w-xl mx-auto">{contactPrompt}</h2>
-                    <p className="text-secondary mb-8 text-center">
-                        Fill out the form and we'll get back to you as soon as possible.
-                    </p>
-
-                    <Suspense fallback={<div className="h-[400px] bg-surface2 animate-pulse rounded-3xl" />}>
-                        <SupportForm appSlug={appData.slug} appName={appData.name} />
-                    </Suspense>
-                </div>
-
-                {/* Back Link */}
-                <div className="mt-12 text-center">
-                    <Link
-                        href="/support"
-                        className="text-secondary hover:text-accent transition-colors underline"
-                    >
-                        ← Back to Support Overview
-                    </Link>
-                </div>
+        <PageShell
+            tone="dark"
+            title={`${app.name} Support`}
+            intro={`Questions about ${app.name}, a technical problem or feedback? Describe it below and you'll get a reply by email.`}
+            back={{ href: "/support", label: "All apps" }}
+            icon={
+                // eslint-disable-next-line @next/next/no-img-element -- Logo aus dem Convex-Speicher
+                app.logoUrl && <img src={app.logoUrl} alt="" width={72} height={72} className="h-16 w-16 flex-none rounded-[22%] object-cover md:h-[72px] md:w-[72px]" />
+            }
+        >
+            <div className="max-w-3xl">
+                <SupportForm appSlug={app.slug} appName={app.name} />
             </div>
-        </main>
+        </PageShell>
     );
 }

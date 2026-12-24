@@ -209,7 +209,7 @@ export default function CreatorPostClient({ creatorId }: { creatorId: string }) 
                     )}
                 </div>
                 <div>
-                    <h1 className="text-2xl font-bold">{creator.name}</h1>
+                    <h2 className="text-2xl font-bold">{creator.name}</h2>
                     <p className="text-muted text-sm">Create and schedule your next post</p>
                 </div>
             </header>

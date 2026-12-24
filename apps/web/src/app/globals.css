@@ -21,62 +21,33 @@ body {
   }
 }
 
-/* Privacy Policy Styles */
-.prose .privacy-title {
-  font-size: 3rem !important;
-  font-weight: 800 !important;
-  margin-bottom: 1rem !important;
-  line-height: 1.2 !important;
+/* Rechtstexte (Datenschutz, Nutzungsbedingungen) auf weißem Grund */
+.legal-doc {
+  --tw-prose-body: #1c2b47;
+  --tw-prose-headings: #021230;
+  --tw-prose-bold: #021230;
+  --tw-prose-links: #0a5bd0;
+  --tw-prose-bullets: #0d8dfd;
+  --tw-prose-counters: #0a5bd0;
+  --tw-prose-hr: rgba(2, 18, 48, 0.15);
+  overflow-wrap: anywhere;
 }
 
-.prose .contact-info {
-  background-color: rgba(30, 41, 59, 0.5) !important;
-  padding: 1.5rem !important;
-  border-radius: 0.75rem !important;
-  margin-top: 1.5rem !important;
-  margin-bottom: 1.5rem !important;
-  border: 1px solid rgba(148, 163, 184, 0.2) !important;
+.legal-doc h1:first-of-type {
+  display: none;
 }
 
-.prose .contact-info p {
-  margin: 0 !important;
-  color: #e2e8f0 !important;
-  line-height: 1.8 !important;
+.legal-doc .last-updated {
+  font-style: italic;
 }
 
-.prose .contact-info strong {
-  color: #f1f5f9 !important;
-  font-weight: 600 !important;
+.legal-doc .contact-info {
+  background: #e3f4fe;
+  padding: 1.25rem 1.5rem;
+  border-radius: 0.75rem;
+  margin-block: 1.5rem;
 }
 
-.prose .last-updated {
-  color: #94a3b8 !important;
-  font-style: italic !important;
-  margin-bottom: 2rem !important;
-  display: block !important;
-}
-
-.prose .contact-info a {
-  color: #60a5fa !important;
-  text-decoration: none !important;
-}
-
-.prose .contact-info a:hover {
-  text-decoration: underline !important;
-  color: #93c5fd !important;
-}
-
-.prose h3 {
-  color: #cbd5e1 !important;
-  margin-top: 2rem !important;
-}
-
-.prose ul {
-  margin-top: 1rem !important;
-  margin-bottom: 1rem !important;
-}
-
-.prose li {
-  margin-top: 0.5rem !important;
-  margin-bottom: 0.5rem !important;
+.legal-doc .contact-info p {
+  margin: 0;
 }

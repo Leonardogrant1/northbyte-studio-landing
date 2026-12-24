@@ -1,15 +1,15 @@
-import { ContactSection } from "@/components/sections/ContactSection";
-import { Header } from "@/components/layout/Header";
-import { Footer } from "@/components/layout/Footer";
+import type { Metadata } from "next";
+import { ContactForm, ContactIntro } from "@/components/sections/ContactSection";
+import { PageShell } from "@/components/layout/PageShell";
+
+export const metadata: Metadata = { title: "Contact | NorthByte Studio" };
 
 export default function ContactPage() {
     return (
-        <main className="flex flex-col min-h-screen">
-            <Header />
-            <div className="pt-20 flex-1">
-                <ContactSection />
+        <PageShell tone="dark" title="Get in touch" intro={<ContactIntro className="text-white" />}>
+            <div className="max-w-3xl">
+                <ContactForm />
             </div>
-            <Footer />
-        </main>
+        </PageShell>
     );
 }

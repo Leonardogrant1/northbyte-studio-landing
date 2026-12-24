@@ -107,7 +107,7 @@ function ContactFormContent() {
             </div>
 
             <div className="space-y-2">
-                <label htmlFor="app" className="text-sm font-medium text-secondary">Interested in App (Optional)</label>
+                <label htmlFor="app" className="text-sm font-medium text-secondary">App (optional)</label>
                 <div className="relative">
                     <select
                         id="app"
@@ -116,7 +116,7 @@ function ContactFormContent() {
                         disabled={loading}
                         className="w-full bg-surface2 border border-border rounded-xl px-4 py-3 text-primary appearance-none focus:outline-none focus:border-accent focus:ring-1 focus:ring-accent transition-all disabled:opacity-50"
                     >
-                        <option value="">General Inquiry / No specific app</option>
+                        <option value="">No specific app</option>
                         {apps.map(app => (
                             <option key={app.slug} value={app.slug}>{app.name}</option>
                         ))}
@@ -136,7 +136,7 @@ function ContactFormContent() {
                     required
                     disabled={loading}
                     className="w-full bg-surface2 border border-border rounded-xl px-4 py-3 text-primary focus:outline-none focus:border-accent focus:ring-1 focus:ring-accent transition-all resize-none disabled:opacity-50"
-                    placeholder="Tell us about your project or question..."
+                    placeholder="Your question or feedback"
                 />
             </div>
 
@@ -151,18 +151,32 @@ function ContactFormContent() {
     );
 }
 
+export function ContactForm() {
+    return (
+        <Suspense fallback={<div className="h-[400px] bg-surface2 animate-pulse rounded-2xl" />}>
+            <ContactFormContent />
+        </Suspense>
+    );
+}
+
+export function ContactIntro({ className }: { className?: string }) {
+    return (
+        <>
+            Questions about an app or the studio? Use the form or write to{" "}
+            <a href="mailto:info@northbyte.studio" className={`font-semibold underline underline-offset-4 hover:no-underline ${className ?? "text-[#80dafe]"}`}>info@northbyte.studio</a>.
+        </>
+    );
+}
+
 export function ContactSection() {
     return (
-        <section id="contact" className="py-24 bg-surface">
-            <div className="container mx-auto px-4 md:px-6 max-w-3xl">
+        <section id="contact" className="py-20 md:py-24 bg-[#021230]">
+            <div className="mx-auto max-w-3xl px-5">
                 <div className="text-center mb-12">
-                    <h2 className="text-4xl font-bold mb-4">Contact</h2>
-                    <p className="text-secondary text-lg">Interested in NorthByte Studio or one of our apps? Reach out.</p>
+                    <h2 className="text-4xl font-bold mb-4">Get in touch</h2>
+                    <p className="text-secondary text-lg"><ContactIntro /></p>
                 </div>
-
-                <Suspense fallback={<div className="h-[400px] bg-surface2 animate-pulse rounded-3xl" />}>
-                    <ContactFormContent />
-                </Suspense>
+                <ContactForm />
             </div>
         </section>
     );

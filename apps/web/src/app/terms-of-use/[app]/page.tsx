@@ -1,6 +1,5 @@
-import Link from "next/link";
-import { Header } from "@/components/layout/Header";
-import { Footer } from "@/components/layout/Footer";
+import type { Metadata } from "next";
+import { PageShell } from "@/components/layout/PageShell";
 import { fetchQuery } from "convex/nextjs";
 import { api } from "@repo/backend/convex/_generated/api";
 import { keevioTermsOfUse } from "@/lib/privacy-policies/keevio-terms";
@@ -10,11 +9,14 @@ import { mypostizTermsOfUse } from "@/lib/privacy-policies/mypostiz-terms";
 import ReactMarkdown from "react-markdown";
 import rehypeSanitize from "rehype-sanitize";
 
+export const metadata: Metadata = { title: "Terms of Use | NorthByte Studio" };
+
 interface PageProps {
     params: Promise<{ app: string }>;
 }
 
-const articleClass = "prose prose-invert prose-lg max-w-3xl prose-headings:text-primary prose-p:text-secondary prose-strong:text-primary prose-a:text-accent prose-hr:border-border prose-li:text-secondary";
+// Der Titel steht im Kopf der Seite; .legal-doc blendet die gleichlautende erste h1 aus (globals.css)
+const articleClass = "legal-doc prose prose-lg max-w-3xl";
 
 export default async function TermsDetail({ params }: PageProps) {
     const { app: appSlug } = await params;
@@ -22,19 +24,13 @@ export default async function TermsDetail({ params }: PageProps) {
     const appData = await fetchQuery(api.apps.queries.getBySlug, { slug: appSlug }).catch(() => null);
 
     const isGeneral = appSlug === "general";
-    const title = isGeneral ? "NorthByte Studio Website" : appData?.name || appSlug;
+    const title = isGeneral ? "NorthByte Studio Website" : appData?.name || (appSlug === "mypostiz" ? "MyPostiz" : appSlug);
     const isKeevio = appSlug === "keevio";
     const isMemoLib = appSlug === "memolib";
     const isMyPostiz = appSlug === "mypostiz";
 
     return (
-        <div className="flex flex-col min-h-screen">
-            <Header />
-            <main className="flex-1 container mx-auto px-4 md:px-6 pt-32 pb-20">
-                <div className="mb-8">
-                    <Link href="/terms-of-use" className="text-sm text-accent hover:underline">← Back to Overview</Link>
-                </div>
-
+        <PageShell title={`Terms of Use for ${title}`} back={{ href: "/terms-of-use", label: "All terms" }}>
                 {appData?.termsOfUse ? (
                     <article className={articleClass}>
                         <ReactMarkdown rehypePlugins={[rehypeSanitize]}>
@@ -85,8 +81,6 @@ export default async function TermsDetail({ params }: PageProps) {
                         <p>These terms shall be governed by the laws of the jurisdiction in which NorthByte Studio operates.</p>
                     </article>
                 )}
-            </main>
-            <Footer />
-        </div>
+        </PageShell>
     );
 }

@@ -4,8 +4,7 @@ import { useQuery, useMutation } from "convex/react";
 import { api } from "@repo/backend/convex/_generated/api";
 import { Id } from "@repo/backend/convex/_generated/dataModel";
 import { useState, useEffect, useRef } from "react";
-import { Header } from "@/components/layout/Header";
-import { Footer } from "@/components/layout/Footer";
+import { PageShell } from "@/components/layout/PageShell";
 
 // Subscribe Button Component
 function SubscribeButton({ 
@@ -378,28 +377,13 @@ export default function FeaturesPage({ params }: PageProps) {
 
     if (allApps === undefined || !projectId) {
         return (
-            <div className="min-h-screen bg-background">
-                <Header />
-                <div className="container mx-auto px-4 md:px-6 py-32 text-center">
-                            <p className="text-secondary">Loading...</p>
-                </div>
-                <Footer />
-            </div>
+            <PageShell tone="dark" title="Loading..." />
         );
     }
 
     if (allApps !== undefined && !app) {
         return (
-            <div className="flex flex-col min-h-screen bg-background">
-                <Header />
-                <main className="flex-1 container mx-auto px-4 md:px-6 pt-32 pb-20 max-w-4xl text-center">
-                    <h1 className="text-4xl font-bold mb-4">App not found</h1>
-                    <p className="text-secondary">
-                        The app "{projectId}" could not be found.
-                    </p>
-                </main>
-                <Footer />
-            </div>
+            <PageShell tone="dark" title="App not found" intro={<>There is no app called &quot;{projectId}&quot;.</>} />
         );
     }
 
@@ -438,19 +422,12 @@ export default function FeaturesPage({ params }: PageProps) {
     };
 
     return (
-        <div className="flex flex-col min-h-screen bg-background">
-            <Header />
-            <main className="flex-1 container mx-auto px-4 md:px-6 pt-32 pb-20 max-w-4xl">
-                {/* Header Section */}
-                <div className="mb-8 text-center">
-                    <h1 className="text-4xl md:text-5xl font-bold mb-4">
-                        Feature Requests for {app.name}
-                    </h1>
-                    <p className="text-secondary text-lg max-w-2xl mx-auto">
-                        {app.tagline} Help us improve your experience by reporting issues or requesting features.
-                    </p>
-                </div>
-
+        <PageShell
+            tone="dark"
+            title={`Feature Requests for ${app.name}`}
+            intro={<>{app.tagline} Help us improve your experience by reporting issues or requesting features.</>}
+        >
+            <div className="max-w-4xl">
                 {/* Tab Navigation */}
                 <div className="mb-8 flex flex-col md:flex-row md:items-center md:justify-between gap-4 border-b border-border pb-4">
                     {/* Mobile: Custom Dropdown */}
@@ -894,8 +871,7 @@ export default function FeaturesPage({ params }: PageProps) {
                         </div>
                     </div>
                 )}
-            </main>
-            <Footer />
-        </div>
+            </div>
+        </PageShell>
     );
 }
