@@ -1,5 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import nodemailer from "nodemailer";
+import { ConvexHttpClient } from "convex/browser";
+import { api } from "@repo/backend/convex/_generated/api";
+import { convexServerSecret } from "@/lib/convex/server-secret";
+
+const convex = new ConvexHttpClient(process.env.NEXT_PUBLIC_CONVEX_URL!);
 
 export async function POST(request: NextRequest) {
   try {
@@ -11,6 +16,32 @@ export async function POST(request: NextRequest) {
         { error: "Missing required fields" },
         { status: 400 }
       );
+    }
+
+    // Support-Anfragen mit App-Bezug landen zusätzlich als Ticket in Convex,
+    // damit sie im Admin-Panel auftauchen (vorher nur E-Mail — Tickets über
+    // das Webformular waren im Panel unsichtbar). Fehler hier sind non-fatal:
+    // die E-Mail unten geht immer raus.
+    let ticketNumber: number | null = null;
+    let ticketMessageId: string | undefined;
+    if (type === "support" && app) {
+      try {
+        const appDoc = await convex.query(api.apps.queries.getBySlug, { slug: app });
+        if (appDoc) {
+          const created = await convex.mutation(api.tickets.mutations.create, {
+            serverSecret: convexServerSecret(),
+            appId: appDoc._id,
+            externalUserId: `web:${email}`,
+            email,
+            title: message.length > 60 ? `${message.slice(0, 57)}…` : message,
+            description: `${message}\n\n— via northbyte.studio Support-Formular (Name: ${name})`,
+          });
+          ticketNumber = created.ticketNumber;
+          ticketMessageId = created.messageId;
+        }
+      } catch (convexError) {
+        console.error("Convex ticket creation failed, email-only fallback:", convexError);
+      }
     }
 
     // Create transporter with Gmail SMTP
@@ -38,12 +69,16 @@ export async function POST(request: NextRequest) {
         ? `Support Request - ${appName}`
         : `New Contact Request - ${appName}`;
     }
+    if (ticketNumber !== null) {
+      subject += ` [Ticket #${ticketNumber}]`;
+    }
 
     // Send email
     await transporter.sendMail({
       from: email,
       to: process.env.EMAIL_TO,
       replyTo: email,
+      messageId: ticketMessageId,
       subject: subject,
       html: `
         <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
