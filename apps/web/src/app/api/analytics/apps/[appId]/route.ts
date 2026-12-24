@@ -9,8 +9,6 @@ import { getRangeDates, Range } from "./helpers/dates";
 import { rcFetch } from "./helpers/revenuecat";
 import { phFetch } from "./helpers/posthog";
 
-const convex = new ConvexHttpClient(process.env.NEXT_PUBLIC_CONVEX_URL!);
-
 // ─── Types ────────────────────────────────────────────────────────────────────
 
 export type RevenueType = "gross" | "proceeds";
@@ -38,6 +36,8 @@ export async function GET(
     const token = await getToken({ template: "convex" });
     if (!token) return NextResponse.json({ error: "Unauthorized" }, { status: 403 });
 
+    // Mit dem Clerk-Token des Admins abfragen: Ohne Login liefert Convex Apps ohne
+    // RevenueCat-Daten und lehnt Ausgaben ab (packages/backend/convex/lib/auth.ts).
     const convexAuth = new ConvexHttpClient(process.env.NEXT_PUBLIC_CONVEX_URL!);
     convexAuth.setAuth(token);
     const currentUser = await convexAuth.query(api.users.queries.getCurrentUser, {});
@@ -53,7 +53,7 @@ export async function GET(
     const currency = sp.get("currency") ?? "USD";
     const revenueType = (sp.get("revenueType") ?? "gross") as RevenueType;
 
-    const app = await convex.query(api.apps.queries.getById, {
+    const app = await convexAuth.query(api.apps.queries.getById, {
         appId: appId as Id<"apps">,
     });
 

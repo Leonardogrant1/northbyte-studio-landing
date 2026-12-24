@@ -4,8 +4,6 @@ import { api } from "@repo/backend/convex/_generated/api";
 import { auth } from "@clerk/nextjs/server";
 import { getRangeDates, Range } from "../apps/[appId]/helpers/dates";
 
-const convex = new ConvexHttpClient(process.env.NEXT_PUBLIC_CONVEX_URL!);
-
 export interface ExpenseItem {
     _id: string;
     description: string;
@@ -31,6 +29,8 @@ export async function GET(request: NextRequest) {
     const token = await getToken({ template: "convex" });
     if (!token) return NextResponse.json({ error: "Unauthorized" }, { status: 403 });
 
+    // Mit dem Clerk-Token des Admins abfragen: Ohne Login liefert Convex Apps ohne
+    // RevenueCat-Daten und lehnt Ausgaben ab (packages/backend/convex/lib/auth.ts).
     const convexAuth = new ConvexHttpClient(process.env.NEXT_PUBLIC_CONVEX_URL!);
     convexAuth.setAuth(token);
     const currentUser = await convexAuth.query(api.users.queries.getCurrentUser, {});
@@ -45,7 +45,7 @@ export async function GET(request: NextRequest) {
     const currency = sp.get("currency") ?? "USD";
     const { startDate, endDate } = getRangeDates(range, fromParam, toParam);
 
-    const expenses = await convex.query(api.expenses.queries.getByDateRange, {
+    const expenses = await convexAuth.query(api.expenses.queries.getByDateRange, {
         startDate,
         endDate,
     });

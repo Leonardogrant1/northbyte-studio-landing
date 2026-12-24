@@ -6,8 +6,6 @@ import { decrypt } from "@/lib/encryption";
 import { getRangeDates, Range } from "../apps/[appId]/helpers/dates";
 import { rcFetch } from "../apps/[appId]/helpers/revenuecat";
 
-const convex = new ConvexHttpClient(process.env.NEXT_PUBLIC_CONVEX_URL!);
-
 export interface ProfitResult {
     profitUsd: number;
     profit: number;
@@ -21,6 +19,8 @@ export async function GET(request: NextRequest) {
     const token = await getToken({ template: "convex" });
     if (!token) return NextResponse.json({ error: "Unauthorized" }, { status: 403 });
 
+    // Mit dem Clerk-Token des Admins abfragen: Ohne Login liefert Convex Apps ohne
+    // RevenueCat-Daten und lehnt Ausgaben ab (packages/backend/convex/lib/auth.ts).
     const convexAuth = new ConvexHttpClient(process.env.NEXT_PUBLIC_CONVEX_URL!);
     convexAuth.setAuth(token);
     const currentUser = await convexAuth.query(api.users.queries.getCurrentUser, {});
@@ -35,7 +35,7 @@ export async function GET(request: NextRequest) {
     const currency = sp.get("currency") ?? "USD";
     const { startDate, endDate } = getRangeDates(range, fromParam, toParam);
 
-    const apps = await convex.query(api.apps.queries.getAll);
+    const apps = await convexAuth.query(api.apps.queries.getAll);
     const proceedsSelector = `&selectors=${encodeURIComponent(JSON.stringify({ revenue_type: "proceeds" }))}`;
 
     const [revenueResults, expenses] = await Promise.all([
@@ -51,7 +51,7 @@ export async function GET(request: NextRequest) {
                 return data?.summary?.total?.Proceeds ?? null;
             })
         ),
-        convex.query(api.expenses.queries.getByDateRange, { startDate, endDate }),
+        convexAuth.query(api.expenses.queries.getByDateRange, { startDate, endDate }),
     ]);
 
     const revenueUsd = revenueResults
