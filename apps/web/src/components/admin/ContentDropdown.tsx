@@ -43,7 +43,7 @@ export function ContentDropdown({
 
     if (isLoading) {
         return (
-            <div className="flex items-center gap-2 px-4 py-2.5 bg-surface2/50 backdrop-blur-xl border border-border rounded-xl">
+            <div className="flex items-center gap-2 px-4 py-2.5 bg-surface2/50 border border-border rounded-xl">
                 <div className="w-4 h-4 border-2 border-accent border-t-transparent rounded-full animate-spin" />
                 <span className="text-sm text-muted">Loading contents...</span>
             </div>
@@ -62,7 +62,7 @@ export function ContentDropdown({
         <div className="relative" ref={dropdownRef}>
             <button
                 onClick={() => setIsOpen(!isOpen)}
-                className="flex items-center gap-3 px-4 py-2.5 bg-surface2/50 backdrop-blur-xl border border-border rounded-xl hover:bg-surface2 transition-all duration-200 min-w-[300px] w-full"
+                className="flex items-center gap-3 px-4 py-2.5 bg-surface2/50 border border-border rounded-xl hover:bg-surface2 transition-all duration-200 min-w-[300px] w-full"
             >
                 <div className="flex-1 text-left">
                     <div className="text-sm font-medium text-primary">

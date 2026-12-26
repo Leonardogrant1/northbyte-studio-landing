@@ -6,7 +6,7 @@ import { BarChart2, Bug, Lightbulb, AppWindow, Image, FlaskConical, FileEdit, Us
 import { Suspense } from "react";
 import { useCurrentUser } from "@/hooks/useCurrentUser";
 
-function AdminSidebarInner() {
+function AdminSidebarInner({ onNavigate }: { onNavigate: () => void }) {
     const pathname = usePathname();
     const params = useParams();
     const searchParams = useSearchParams();
@@ -183,31 +183,31 @@ function AdminSidebarInner() {
     });
 
     return (
-        <aside className="w-56 shrink-0 border-r border-border p-4">
-            <nav className="space-y-1">
-                {tabs.map(({ label, icon: Icon, href, isActive }) => (
-                    <Link
-                        key={href}
-                        href={href}
-                        className={`flex items-center gap-3 px-4 py-3 rounded-xl transition-all ${
-                            isActive
-                                ? "bg-accent/10 text-accent"
-                                : "text-secondary hover:bg-surface2 hover:text-primary"
-                        }`}
-                    >
-                        <Icon size={18} />
-                        <span className="font-medium">{label}</span>
-                    </Link>
-                ))}
-            </nav>
-        </aside>
+        <nav className="space-y-1">
+            {tabs.map(({ label, icon: Icon, href, isActive }) => (
+                <Link
+                    key={href}
+                    href={href}
+                    onClick={onNavigate}
+                    aria-current={isActive ? "page" : undefined}
+                    className={`flex items-center gap-3 rounded-xl px-4 py-3 font-semibold transition-colors lg:py-2.5 ${
+                        isActive
+                            ? "bg-white text-[#052a63]"
+                            : "text-secondary hover:bg-surface2 hover:text-primary"
+                    }`}
+                >
+                    <Icon size={18} />
+                    <span>{label}</span>
+                </Link>
+            ))}
+        </nav>
     );
 }
 
-export function AdminSidebar() {
+export function AdminSidebar({ onNavigate }: { onNavigate: () => void }) {
     return (
-        <Suspense fallback={<aside className="w-56 shrink-0 border-r border-border" />}>
-            <AdminSidebarInner />
+        <Suspense fallback={null}>
+            <AdminSidebarInner onNavigate={onNavigate} />
         </Suspense>
     );
 }

@@ -9,6 +9,7 @@ import { Id } from "@repo/backend/convex/_generated/dataModel";
 import { useCurrentUser } from "@/hooks/useCurrentUser";
 import { UserAttachmentsModal } from "@/components/admin/UserAttachmentsModal";
 import { AppChipSelector } from "@/components/admin/AppChipSelector";
+import { RenewalToggle } from "@/components/admin/RenewalToggle";
 
 type CommissionType = "percentage" | "fixed" | "flat";
 type InviteCommissionType = "percentage" | "fixed";
@@ -26,6 +27,7 @@ function AffiliateEditModal({ userId, onClose }: AffiliateEditModalProps) {
     const [code, setCode] = useState<string | null>(null);
     const [commissionType, setCommissionType] = useState<CommissionType | null>(null);
     const [commissionAmount, setCommissionAmount] = useState<string | null>(null);
+    const [onRenewals, setOnRenewals] = useState(false);
     const [isActive, setIsActive] = useState<boolean | null>(null);
     const [appIds, setAppIds] = useState<Set<string> | null>(null);
     const [saving, setSaving] = useState(false);
@@ -35,6 +37,7 @@ function AffiliateEditModal({ userId, onClose }: AffiliateEditModalProps) {
         setCode(profile.affiliateCode);
         setCommissionType(profile.commissionType);
         setCommissionAmount(profile.commissionAmount.toString());
+        setOnRenewals(profile.commissionOnRenewals ?? false);
         setIsActive(profile.isActive);
         setAppIds(new Set(profile.appIds ?? []));
     }
@@ -57,6 +60,7 @@ function AffiliateEditModal({ userId, onClose }: AffiliateEditModalProps) {
                 affiliateCode: code.trim(),
                 commissionType,
                 commissionAmount: parseFloat(commissionAmount),
+                commissionOnRenewals: onRenewals,
                 isActive,
                 appIds: [...(appIds ?? [])] as Id<"apps">[],
             });
@@ -71,7 +75,7 @@ function AffiliateEditModal({ userId, onClose }: AffiliateEditModalProps) {
 
     return (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
-            <div className="bg-surface2 border border-border rounded-2xl p-6 w-full max-w-md shadow-2xl">
+            <div className="bg-surface2 border border-border rounded-2xl p-4 sm:p-6 w-full max-w-md max-h-[90dvh] overflow-y-auto shadow-2xl">
                 <div className="flex items-center justify-between mb-6">
                     <h2 className="text-lg font-semibold">Affiliate bearbeiten</h2>
                     <button onClick={onClose} className="text-secondary hover:text-primary transition-colors">
@@ -130,6 +134,10 @@ function AffiliateEditModal({ userId, onClose }: AffiliateEditModalProps) {
 
                         <AppChipSelector apps={apps} selected={appIds ?? new Set()} onToggle={toggleApp} disabled={saving} />
 
+                        {commissionType !== "flat" && (
+                            <RenewalToggle checked={onRenewals} onChange={setOnRenewals} disabled={saving} />
+                        )}
+
                         <div className="flex items-center gap-3">
                             <button
                                 type="button"
@@ -179,7 +187,7 @@ function SupportUserRow({ userId, email, onManage }: SupportUserRowProps) {
 
     return (
         <tr className="border-b border-border last:border-0 hover:bg-surface2/20 transition-colors">
-            <td className="px-4 py-3 text-primary">{email}</td>
+            <td data-main className="px-4 py-3 text-primary">{email}</td>
             <td className="px-4 py-3">
                 {assignedApps === undefined ? (
                     <Loader2 size={12} className="animate-spin text-secondary" />
@@ -201,7 +209,7 @@ function SupportUserRow({ userId, email, onManage }: SupportUserRowProps) {
             <td className="px-4 py-3 text-right">
                 <button
                     onClick={onManage}
-                    className="text-secondary hover:text-accent transition-colors p-1"
+                    className="text-secondary hover:text-accent transition-colors p-2 sm:p-1"
                     title="Apps verwalten"
                 >
                     <Pencil size={16} />
@@ -223,7 +231,7 @@ function CreatorUserRow({ userId, email, aiLabVisible, onManage }: CreatorUserRo
 
     return (
         <tr className="border-b border-border last:border-0 hover:bg-surface2/20 transition-colors">
-            <td className="px-4 py-3 text-primary">{email}</td>
+            <td data-main className="px-4 py-3 text-primary">{email}</td>
             <td className="px-4 py-3">
                 {assignedApps === undefined ? (
                     <Loader2 size={12} className="animate-spin text-secondary" />
@@ -252,7 +260,7 @@ function CreatorUserRow({ userId, email, aiLabVisible, onManage }: CreatorUserRo
             <td className="px-4 py-3 text-right">
                 <button
                     onClick={onManage}
-                    className="text-secondary hover:text-accent transition-colors p-1"
+                    className="text-secondary hover:text-accent transition-colors p-2 sm:p-1"
                     title="Creator verwalten"
                 >
                     <Pencil size={16} />
@@ -323,7 +331,7 @@ function UserAppsModal({ userId, showAiLab = false, initialAiLabVisible = false,
 
     return (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
-            <div className="bg-surface2 border border-border rounded-2xl p-6 w-full max-w-md shadow-2xl">
+            <div className="bg-surface2 border border-border rounded-2xl p-4 sm:p-6 w-full max-w-md max-h-[90dvh] overflow-y-auto shadow-2xl">
                 <div className="flex items-center justify-between mb-6">
                     <h2 className="text-lg font-semibold">{showAiLab ? "Creator verwalten" : "Apps verwalten"}</h2>
                     <button onClick={onClose} className="text-secondary hover:text-primary transition-colors">
@@ -425,7 +433,7 @@ function DeleteUserModal({ user, onClose }: { user: { id: Id<"users">; email: st
 
     return (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
-            <div className="bg-surface2 border border-border rounded-2xl p-6 w-full max-w-md shadow-2xl">
+            <div className="bg-surface2 border border-border rounded-2xl p-4 sm:p-6 w-full max-w-md max-h-[90dvh] overflow-y-auto shadow-2xl">
                 <div className="flex items-center justify-between mb-6">
                     <h2 className="text-lg font-semibold">User löschen</h2>
                     <button onClick={onClose} className="text-secondary hover:text-primary transition-colors" disabled={deleting}>
@@ -536,12 +544,12 @@ export default function UsersPage() {
     return (
         <div className="max-w-4xl space-y-10">
             <div>
-                <h1 className="text-3xl font-bold mb-1">User & Roles</h1>
+                <h1 className="text-2xl sm:text-3xl font-bold tracking-[-0.02em] mb-1">User & Roles</h1>
                 <p className="text-secondary">Benutzer einladen und Rollen verwalten.</p>
             </div>
 
             {/* Invite Form */}
-            <section className="bg-surface2/50 border border-border rounded-2xl p-6">
+            <section className="bg-surface2/50 border border-border rounded-2xl p-4 sm:p-6">
                 <h2 className="text-xl font-semibold mb-4 flex items-center gap-2">
                     <UserPlus size={20} />
                     Benutzer einladen
@@ -684,7 +692,7 @@ export default function UsersPage() {
                         <p className="text-secondary text-sm">Keine offenen Einladungen vorhanden.</p>
                     ) : (
                         <div className="border border-border rounded-2xl overflow-hidden">
-                            <table className="w-full text-sm">
+                            <table className="table-stack w-full text-sm">
                                 <thead>
                                     <tr className="border-b border-border bg-surface2/30">
                                         <th className="text-left px-4 py-3 text-secondary font-medium">E-Mail</th>
@@ -706,7 +714,7 @@ export default function UsersPage() {
                                         createdAt: number;
                                     }) => (
                                         <tr key={invite._id} className="border-b border-border last:border-0 hover:bg-surface2/20 transition-colors">
-                                            <td className="px-4 py-3 text-primary">{invite.email}</td>
+                                            <td data-main className="px-4 py-3 text-primary">{invite.email}</td>
                                             <td className="px-4 py-3">
                                                 <span className={`text-xs font-medium px-2 py-1 rounded-full ${
                                                     invite.role === "admin"
@@ -749,7 +757,7 @@ export default function UsersPage() {
                                             <td className="px-4 py-3 text-right">
                                                 <button
                                                     onClick={() => handleRevoke(invite._id)}
-                                                    className="text-secondary hover:text-red-400 transition-colors p-1"
+                                                    className="text-secondary hover:text-red-400 transition-colors p-2 sm:p-1"
                                                     title="Einladung löschen"
                                                 >
                                                     <Trash2 size={16} />
@@ -776,7 +784,7 @@ export default function UsersPage() {
                 ) : (
                     <div className="space-y-3">
                         <div className="border border-border rounded-2xl overflow-hidden">
-                            <table className="w-full text-sm">
+                            <table className="table-stack w-full text-sm">
                                 <thead>
                                     <tr className="border-b border-border bg-surface2/30">
                                         <th className="text-left px-4 py-3 text-secondary font-medium">E-Mail</th>
@@ -788,7 +796,7 @@ export default function UsersPage() {
                                 <tbody>
                                     {users.map((u) => (
                                         <tr key={u._id} className="border-b border-border last:border-0 hover:bg-surface2/20 transition-colors">
-                                            <td className="px-4 py-3 text-primary">{u.email ?? "—"}</td>
+                                            <td data-main className="px-4 py-3 text-primary">{u.email ?? "—"}</td>
                                             <td className="px-4 py-3">
                                                 <span className={`text-xs font-medium px-2 py-1 rounded-full ${
                                                     u.type === "admin"
@@ -806,7 +814,7 @@ export default function UsersPage() {
                                             <td className="px-4 py-3 text-right">
                                                 <button
                                                     onClick={() => setAttachmentsFor({ id: u._id, email: u.email ?? "—" })}
-                                                    className="relative text-secondary hover:text-accent transition-colors p-1"
+                                                    className="relative text-secondary hover:text-accent transition-colors p-2 sm:p-1"
                                                     title="Anhänge"
                                                 >
                                                     <Paperclip size={16} />
@@ -819,7 +827,7 @@ export default function UsersPage() {
                                                 {u.type === "affiliate" && (
                                                     <button
                                                         onClick={() => setEditingUserId(u._id)}
-                                                        className="text-secondary hover:text-accent transition-colors p-1"
+                                                        className="text-secondary hover:text-accent transition-colors p-2 sm:p-1"
                                                         title="Affiliate bearbeiten"
                                                     >
                                                         <Pencil size={16} />
@@ -828,7 +836,7 @@ export default function UsersPage() {
                                                 {u.type !== "admin" && (
                                                     <button
                                                         onClick={() => setDeletingUser({ id: u._id, email: u.email ?? "—" })}
-                                                        className="text-secondary hover:text-red-400 transition-colors p-1"
+                                                        className="text-secondary hover:text-red-400 transition-colors p-2 sm:p-1"
                                                         title="User löschen"
                                                     >
                                                         <Trash2 size={16} />
@@ -866,7 +874,7 @@ export default function UsersPage() {
                         <p className="text-secondary text-sm">Keine Support-User vorhanden.</p>
                     ) : (
                         <div className="border border-border rounded-2xl overflow-hidden">
-                            <table className="w-full text-sm">
+                            <table className="table-stack w-full text-sm">
                                 <thead>
                                     <tr className="border-b border-border bg-surface2/30">
                                         <th className="text-left px-4 py-3 text-secondary font-medium">E-Mail</th>
@@ -899,7 +907,7 @@ export default function UsersPage() {
                         <p className="text-secondary text-sm">Keine Creator vorhanden.</p>
                     ) : (
                         <div className="border border-border rounded-2xl overflow-hidden">
-                            <table className="w-full text-sm">
+                            <table className="table-stack w-full text-sm">
                                 <thead>
                                     <tr className="border-b border-border bg-surface2/30">
                                         <th className="text-left px-4 py-3 text-secondary font-medium">E-Mail</th>

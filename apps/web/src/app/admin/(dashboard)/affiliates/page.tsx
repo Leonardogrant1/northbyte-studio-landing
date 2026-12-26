@@ -7,38 +7,13 @@ import { toast } from "sonner";
 import { api } from "@repo/backend/convex/_generated/api";
 import { Id } from "@repo/backend/convex/_generated/dataModel";
 import { DateRangePicker } from "@/components/admin/DateRangePicker";
+import { EnvironmentSwitch } from "@/components/admin/EnvironmentSwitch";
+import { useAffiliateEnvironment } from "@/hooks/useAffiliateEnvironment";
+import { AffiliateCard } from "@/components/admin/AffiliateCard";
 import { AffiliateShareChart } from "@/components/admin/AffiliateShareChart";
 import { AppChipSelector, AppOption } from "@/components/admin/AppChipSelector";
-
-type CommissionType = "percentage" | "fixed" | "flat";
-
-interface AffiliateRow {
-    appIds: Id<"apps">[];
-    profileId: Id<"affiliate_profiles">;
-    name: string;
-    email: string | null;
-    affiliateCode: string;
-    commissionType: CommissionType;
-    commissionAmount: number;
-    isActive: boolean;
-    isStandalone: boolean;
-    stats: {
-        earned: number | null;
-        revenue: number;
-        proceeds: number;
-        net: number;
-        linkViews: number;
-        storeClicks: number;
-        clickThroughRate: number;
-        referredUsers: number;
-        activeTrials: number;
-        convertedUsers: number;
-        conversionRate: number;
-        trialConversionRate: number;
-        cancelRate: number;
-        refundRate: number;
-    };
-}
+import { RenewalToggle } from "@/components/admin/RenewalToggle";
+import { formatAmount, formatUsd, typeLabel, type AffiliateRow, type CommissionType } from "@/lib/affiliates";
 
 function todayIso() {
     const d = new Date();
@@ -53,21 +28,6 @@ function isoToStartOfDayMs(iso: string): number {
 function isoToEndOfDayMs(iso: string): number {
     const [y, m, d] = iso.split("-").map(Number);
     return new Date(y, m - 1, d, 23, 59, 59, 999).getTime();
-}
-
-function formatUsd(amount: number) {
-    return `$${amount.toLocaleString("de-DE", { minimumFractionDigits: 2 })}`;
-}
-
-function formatAmount(type: CommissionType, amount: number) {
-    if (type === "percentage") return `${amount}%`;
-    return `$${amount}`;
-}
-
-function typeLabel(type: CommissionType) {
-    if (type === "percentage") return "Provision (%)";
-    if (type === "fixed") return "Fix pro Conversion";
-    return "Pauschale";
 }
 
 function CreateFlatDialog({ apps, onClose }: { apps: AppOption[] | undefined; onClose: () => void }) {
@@ -107,7 +67,7 @@ function CreateFlatDialog({ apps, onClose }: { apps: AppOption[] | undefined; on
 
     return (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
-            <div className="bg-surface2 border border-border rounded-2xl p-6 w-full max-w-md shadow-2xl">
+            <div className="bg-surface2 border border-border rounded-2xl p-4 sm:p-6 w-full max-w-md max-h-[90dvh] overflow-y-auto shadow-2xl">
                 <div className="flex items-center justify-between mb-6">
                     <h2 className="text-lg font-semibold">Flat-Affiliate anlegen</h2>
                     <button onClick={onClose} className="text-secondary hover:text-primary transition-colors">
@@ -183,6 +143,7 @@ function EditAffiliateDialog({ row, apps, onClose }: { row: AffiliateRow; apps: 
     const [code, setCode] = useState(row.affiliateCode);
     const [commissionType, setCommissionType] = useState<CommissionType>(row.commissionType);
     const [amount, setAmount] = useState(row.commissionAmount.toString());
+    const [onRenewals, setOnRenewals] = useState(row.commissionOnRenewals);
     const [isActive, setIsActive] = useState(row.isActive);
     const [appIds, setAppIds] = useState<Set<string>>(new Set(row.appIds));
     const [saving, setSaving] = useState(false);
@@ -204,6 +165,7 @@ function EditAffiliateDialog({ row, apps, onClose }: { row: AffiliateRow; apps: 
                 affiliateCode: code.trim(),
                 commissionType,
                 commissionAmount: parseFloat(amount || "0"),
+                commissionOnRenewals: onRenewals,
                 isActive,
                 name: row.isStandalone ? name.trim() : undefined,
                 appIds: [...appIds] as Id<"apps">[],
@@ -219,7 +181,7 @@ function EditAffiliateDialog({ row, apps, onClose }: { row: AffiliateRow; apps: 
 
     return (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
-            <div className="bg-surface2 border border-border rounded-2xl p-6 w-full max-w-md shadow-2xl">
+            <div className="bg-surface2 border border-border rounded-2xl p-4 sm:p-6 w-full max-w-md max-h-[90dvh] overflow-y-auto shadow-2xl">
                 <div className="flex items-center justify-between mb-6">
                     <h2 className="text-lg font-semibold">Affiliate bearbeiten</h2>
                     <button onClick={onClose} className="text-secondary hover:text-primary transition-colors">
@@ -282,6 +244,9 @@ function EditAffiliateDialog({ row, apps, onClose }: { row: AffiliateRow; apps: 
                         </div>
                     </div>
                     <AppChipSelector apps={apps} selected={appIds} onToggle={toggleApp} disabled={saving} />
+                    {commissionType !== "flat" && (
+                        <RenewalToggle checked={onRenewals} onChange={setOnRenewals} disabled={saving} />
+                    )}
                     <div className="flex items-center gap-3">
                         <button
                             type="button"
@@ -327,7 +292,7 @@ export default function AffiliatesAdminPage() {
     })();
     const [from, setFrom] = useState(defaultFrom);
     const [to, setTo] = useState(today);
-    const [environment, setEnvironment] = useState<"PRODUCTION" | "SANDBOX">("PRODUCTION");
+    const { environment, setEnvironment } = useAffiliateEnvironment(true); // Seite ist nur für Admins
     const [appFilter, setAppFilter] = useState<Id<"apps"> | "all">("all");
 
     const fromMs = useMemo(() => isoToStartOfDayMs(from), [from]);
@@ -341,6 +306,17 @@ export default function AffiliatesAdminPage() {
             ? { fromMs, toMs, environment, appId: appFilter === "all" ? undefined : appFilter }
             : "skip",
     );
+
+    // Umsatzstärkste zuerst
+    const sorted = useMemo(
+        () =>
+            [...((rows ?? []) as AffiliateRow[])].sort(
+                (a, b) => b.stats.revenue - a.stats.revenue || b.stats.referredUsers - a.stats.referredUsers,
+            ),
+        [rows],
+    );
+    const sum = (key: "revenue" | "net" | "referredUsers" | "convertedUsers") =>
+        sorted.reduce((total, row) => total + row.stats[key], 0);
 
     const appName = (appId: Id<"apps">) => apps?.find((a) => a._id === appId)?.name ?? "?";
 
@@ -360,41 +336,37 @@ export default function AffiliatesAdminPage() {
     };
 
     return (
-        <div className="max-w-[1600px] space-y-8">
-            <div className="flex items-start justify-between gap-4 flex-wrap">
-                <div>
-                    <h1 className="text-3xl font-bold mb-1">Affiliates</h1>
-                    <p className="text-secondary">Alle Affiliates und ihre Performance im Überblick.</p>
+        <div className="max-w-[1600px] space-y-6 sm:space-y-8">
+            <div className="space-y-4">
+                <div className="flex items-start justify-between gap-4">
+                    <div>
+                        <h1 className="text-2xl sm:text-3xl font-bold tracking-[-0.02em] mb-1">Affiliates</h1>
+                        <p className="text-secondary">Performance im Überblick</p>
+                    </div>
+                    <button
+                        onClick={() => setCreating(true)}
+                        aria-label="Flat-Affiliate anlegen"
+                        className="flex shrink-0 items-center gap-2 rounded-xl bg-accent px-4 py-2.5 text-sm font-semibold text-background transition-opacity hover:opacity-90"
+                    >
+                        <Plus size={16} />
+                        <span className="sm:hidden">Neu</span>
+                        <span className="hidden sm:inline">Flat-Affiliate anlegen</span>
+                    </button>
                 </div>
-                <div className="flex items-center gap-3">
+                <div className="flex flex-wrap items-center gap-2.5 sm:gap-3">
+                    <DateRangePicker stretch from={from} to={to} onChange={(f, t) => { setFrom(f); setTo(t); }} />
                     <select
+                        aria-label="Nach App filtern"
                         value={appFilter}
                         onChange={(e) => setAppFilter(e.target.value as Id<"apps"> | "all")}
-                        className="bg-surface2 border border-border rounded-full px-3 py-1.5 text-xs font-medium text-secondary focus:outline-none focus:border-accent transition-all"
+                        className="min-w-0 flex-1 rounded-xl border border-border bg-surface px-3 py-2 text-sm font-medium text-primary focus:border-accent focus:outline-none sm:flex-none"
                     >
                         <option value="all">Alle Apps</option>
                         {apps?.map((app) => (
                             <option key={app._id} value={app._id}>{app.name}</option>
                         ))}
                     </select>
-                    <button
-                        onClick={() => setEnvironment((e) => (e === "PRODUCTION" ? "SANDBOX" : "PRODUCTION"))}
-                        className={`flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-medium border transition-all ${environment === "SANDBOX"
-                            ? "bg-yellow-500/10 border-yellow-500/30 text-yellow-400"
-                            : "border-border text-secondary hover:border-accent/50"
-                            }`}
-                    >
-                        <span className={`w-1.5 h-1.5 rounded-full ${environment === "SANDBOX" ? "bg-yellow-400" : "bg-green-400"}`} />
-                        {environment === "SANDBOX" ? "Sandbox" : "Production"}
-                    </button>
-                    <DateRangePicker from={from} to={to} onChange={(f, t) => { setFrom(f); setTo(t); }} />
-                    <button
-                        onClick={() => setCreating(true)}
-                        className="flex items-center gap-2 px-4 py-2 bg-accent text-background text-sm font-semibold rounded-xl hover:opacity-90 transition-all"
-                    >
-                        <Plus size={16} />
-                        Flat-Affiliate anlegen
-                    </button>
+                    <EnvironmentSwitch value={environment} onChange={setEnvironment} />
                 </div>
             </div>
 
@@ -407,13 +379,43 @@ export default function AffiliatesAdminPage() {
             ) : rows.length === 0 ? (
                 <p className="text-secondary text-sm">Keine Affiliates vorhanden.</p>
             ) : (
-                <>
-                <AffiliateShareChart rows={rows as AffiliateRow[]} />
-                <div className="border border-border rounded-2xl overflow-x-auto">
+                <div className="flex flex-col gap-6 sm:gap-8">
+                <dl className="grid grid-cols-2 gap-x-4 gap-y-5 rounded-2xl bg-[#07468f] p-4 sm:p-6 lg:grid-cols-4">
+                    {[
+                        { label: "Umsatz", value: formatUsd(sum("revenue")) },
+                        { label: "Netto", value: formatUsd(sum("net")) },
+                        { label: "Referred", value: sum("referredUsers").toLocaleString("de-DE") },
+                        { label: "Converted", value: sum("convertedUsers").toLocaleString("de-DE") },
+                    ].map(({ label, value }) => (
+                        <div key={label} className="min-w-0">
+                            <dt className="text-sm text-white/85">{label}</dt>
+                            <dd className="mt-0.5 text-base font-bold tabular-nums tracking-[-0.02em] [overflow-wrap:anywhere] min-[360px]:text-[1.375rem] sm:text-3xl">{value}</dd>
+                        </div>
+                    ))}
+                </dl>
+
+                {/* Auf dem Handy kommt das Diagramm nach den Karten */}
+                <div className="order-last lg:order-none">
+                    <AffiliateShareChart rows={sorted} />
+                </div>
+
+                <ul className="grid gap-3 md:grid-cols-2 lg:hidden">
+                    {sorted.map((row) => (
+                        <AffiliateCard
+                            key={row.profileId}
+                            row={row}
+                            appNames={row.appIds.map(appName)}
+                            onEdit={() => setEditing(row)}
+                            onDelete={() => handleDelete(row)}
+                        />
+                    ))}
+                </ul>
+
+                <div className="hidden lg:block border border-border rounded-2xl overflow-x-auto">
                     <table className="w-full text-sm whitespace-nowrap">
                         <thead>
                             <tr className="border-b border-border bg-surface2/30">
-                                <th className="text-left px-4 py-3 text-secondary font-medium">Name</th>
+                                <th className="sticky left-0 bg-[#041a3e] text-left px-4 py-3 text-secondary font-medium">Name</th>
                                 <th className="text-left px-4 py-3 text-secondary font-medium">Code</th>
                                 <th className="text-left px-4 py-3 text-secondary font-medium">Apps</th>
                                 <th className="text-left px-4 py-3 text-secondary font-medium">Typ</th>
@@ -425,6 +427,7 @@ export default function AffiliatesAdminPage() {
                                 <th className="text-right px-4 py-3 text-secondary font-medium">Referred</th>
                                 <th className="text-right px-4 py-3 text-secondary font-medium">Trials</th>
                                 <th className="text-right px-4 py-3 text-secondary font-medium">Converted</th>
+                                <th className="text-right px-4 py-3 text-secondary font-medium">Verläng.</th>
                                 <th className="text-right px-4 py-3 text-secondary font-medium">Conv-Rate</th>
                                 <th className="text-right px-4 py-3 text-secondary font-medium">Trial-Conv</th>
                                 <th className="text-right px-4 py-3 text-secondary font-medium">Cancel</th>
@@ -437,11 +440,11 @@ export default function AffiliatesAdminPage() {
                             </tr>
                         </thead>
                         <tbody>
-                            {(rows as AffiliateRow[]).map((row) => (
+                            {sorted.map((row) => (
                                 <tr key={row.profileId} className="border-b border-border last:border-0 hover:bg-surface2/20 transition-colors">
-                                    <td className="px-4 py-3 text-primary">
+                                    <td className="sticky left-0 bg-background px-4 py-3 text-primary">
                                         {row.name}
-                                        {row.email && <span className="block text-xs text-secondary">{row.email}</span>}
+                                        {row.email && <span className="block truncate text-xs text-secondary">{row.email}</span>}
                                     </td>
                                     <td className="px-4 py-3 font-mono text-primary">{row.affiliateCode}</td>
                                     <td className="px-4 py-3">
@@ -473,6 +476,7 @@ export default function AffiliatesAdminPage() {
                                     <td className="px-4 py-3 text-right text-primary">{row.stats.referredUsers}</td>
                                     <td className="px-4 py-3 text-right text-primary">{row.stats.activeTrials ?? 0}</td>
                                     <td className="px-4 py-3 text-right text-primary">{row.stats.convertedUsers}</td>
+                                    <td className="px-4 py-3 text-right text-primary">{row.commissionOnRenewals || row.stats.hasRenewals ? row.stats.renewals : "—"}</td>
                                     <td className="px-4 py-3 text-right text-primary">{row.stats.conversionRate.toFixed(1)}%</td>
                                     <td className="px-4 py-3 text-right text-primary">{(row.stats.trialConversionRate ?? 0).toFixed(1)}%</td>
                                     <td className="px-4 py-3 text-right text-primary">{row.stats.cancelRate.toFixed(1)}%</td>
@@ -508,7 +512,7 @@ export default function AffiliatesAdminPage() {
                         </tbody>
                     </table>
                 </div>
-                </>
+                </div>
             )}
 
             {creating && <CreateFlatDialog apps={apps} onClose={() => setCreating(false)} />}

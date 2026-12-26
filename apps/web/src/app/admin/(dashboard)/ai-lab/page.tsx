@@ -336,7 +336,7 @@ function ImageGenerationForm({
                                     <img src={img.preview} alt={img.name} className="w-full h-full object-cover" />
                                     <button
                                         onClick={(e) => { e.stopPropagation(); removeImage(img.id); }}
-                                        className="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 flex items-center justify-center transition-opacity"
+                                        className="absolute inset-0 bg-black/60 touch-visible opacity-0 group-hover:opacity-100 flex items-center justify-center transition-opacity"
                                     >
                                         <Trash2 size={14} className="text-white" />
                                     </button>
@@ -374,7 +374,7 @@ function ImageGenerationForm({
                     <img src={panel.result} alt="Generated" className="max-h-96 w-auto object-contain" />
                     <button
                         onClick={handleDownload}
-                        className="absolute top-2 right-2 bg-black/60 hover:bg-black/80 text-white rounded-lg p-1.5 opacity-0 group-hover:opacity-100 transition-opacity"
+                        className="absolute top-2 right-2 bg-black/60 hover:bg-black/80 text-white rounded-lg p-1.5 touch-visible opacity-0 group-hover:opacity-100 transition-opacity"
                     >
                         <Download size={14} />
                     </button>
@@ -586,7 +586,7 @@ function MotionControlForm({
                             <button
                                 type="button"
                                 onClick={(e) => { e.stopPropagation(); onChange({ mcImageB64: null, mcImageMime: null, mcImagePreview: null, mcImageName: null }); }}
-                                className="absolute top-1 right-1 bg-black/60 hover:bg-black/80 text-white rounded-md p-0.5 opacity-0 group-hover:opacity-100 transition-opacity"
+                                className="absolute top-1 right-1 bg-black/60 hover:bg-black/80 text-white rounded-md p-0.5 touch-visible opacity-0 group-hover:opacity-100 transition-opacity"
                             >
                                 <X size={12} />
                             </button>
@@ -736,7 +736,7 @@ function MotionControlForm({
                                 a.click();
                                 URL.revokeObjectURL(url);
                             }}
-                            className="absolute top-2 right-2 bg-black/60 hover:bg-black/80 text-white rounded-lg p-1.5 opacity-0 group-hover:opacity-100 transition-opacity"
+                            className="absolute top-2 right-2 bg-black/60 hover:bg-black/80 text-white rounded-lg p-1.5 touch-visible opacity-0 group-hover:opacity-100 transition-opacity"
                         >
                             <Download size={14} />
                         </button>
@@ -911,7 +911,7 @@ function VideoGenerationForm({
                         <button
                             type="button"
                             onClick={(e) => { e.stopPropagation(); onClear(); }}
-                            className="absolute top-1 right-1 bg-black/60 hover:bg-black/80 text-white rounded-md p-0.5 opacity-0 group-hover:opacity-100 transition-opacity"
+                            className="absolute top-1 right-1 bg-black/60 hover:bg-black/80 text-white rounded-md p-0.5 touch-visible opacity-0 group-hover:opacity-100 transition-opacity"
                         >
                             <X size={12} />
                         </button>
@@ -1095,7 +1095,7 @@ function VideoGenerationForm({
                                 a.click();
                                 URL.revokeObjectURL(url);
                             }}
-                            className="absolute top-2 right-2 bg-black/60 hover:bg-black/80 text-white rounded-lg p-1.5 opacity-0 group-hover:opacity-100 transition-opacity"
+                            className="absolute top-2 right-2 bg-black/60 hover:bg-black/80 text-white rounded-lg p-1.5 touch-visible opacity-0 group-hover:opacity-100 transition-opacity"
                         >
                             <Download size={14} />
                         </button>
@@ -1183,9 +1183,9 @@ export default function AILabPage() {
 
     return (
         <div className="flex flex-col h-full gap-4">
-            <div className="flex items-center justify-between shrink-0">
+            <div className="flex flex-wrap items-center justify-between gap-4 shrink-0">
                 <div>
-                    <h1 className="text-3xl font-bold mb-1">AI Lab</h1>
+                    <h1 className="text-2xl sm:text-3xl font-bold tracking-[-0.02em] mb-1">AI Lab</h1>
                     <p className="text-secondary text-sm">Generiere und bearbeite Inhalte mit KI-Tools.</p>
                 </div>
                 {panels.length < 3 && (
@@ -1199,7 +1199,7 @@ export default function AILabPage() {
                 )}
             </div>
 
-            <div className={`flex gap-4 flex-1 min-h-0 ${panels.length === 1 ? "max-w-lg" : ""}`}>
+            <div className={`flex flex-col xl:flex-row gap-4 flex-1 min-h-0 ${panels.length === 1 ? "max-w-lg" : ""}`}>
                 {panels.map((panel) => (
                     <Panel
                         key={panel.id}

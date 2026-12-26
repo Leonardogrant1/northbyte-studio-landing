@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { useQuery, useMutation, useAction } from "convex/react";
 import { Loader2, ArrowLeft, Send, Download } from "lucide-react";
@@ -8,6 +8,36 @@ import { toast } from "sonner";
 import { api } from "@repo/backend/convex/_generated/api";
 import { Id } from "@repo/backend/convex/_generated/dataModel";
 import { useCurrentUser } from "@/hooks/useCurrentUser";
+import { TicketStatus } from "@/components/admin/TicketStatus";
+
+interface MessageProps {
+    author: string;
+    time: string;
+    body: string;
+    fromSupport?: boolean;
+    /** Anhänge */
+    children?: ReactNode;
+}
+
+function Message({ author, time, body, fromSupport = false, children }: MessageProps) {
+    return (
+        <div className={`flex max-w-[88%] flex-col gap-1.5 sm:max-w-[75%] ${fromSupport ? "ml-auto items-end" : "items-start"}`}>
+            <p className="text-xs text-secondary">
+                <span className="font-semibold text-primary">{author}</span> · {time}
+            </p>
+            {body && (
+                <p
+                    className={`whitespace-pre-wrap rounded-2xl px-4 py-2.5 leading-relaxed [overflow-wrap:anywhere] ${
+                        fromSupport ? "bg-[#0a5bd0] text-white" : "bg-surface2 text-primary"
+                    }`}
+                >
+                    {body}
+                </p>
+            )}
+            {children && <div className="flex flex-wrap gap-2">{children}</div>}
+        </div>
+    );
+}
 
 export default function TicketDetailPage() {
     const params = useParams();
@@ -28,10 +58,15 @@ export default function TicketDetailPage() {
     const [closing, setClosing] = useState(false);
     const bottomRef = useRef<HTMLDivElement>(null);
 
-    // Auto-scroll to newest message
+    // Nur bei neuen Nachrichten nach unten scrollen, nicht beim Öffnen
+    const messageCount = messages?.length;
+    const prevCount = useRef<number | undefined>(undefined);
     useEffect(() => {
-        bottomRef.current?.scrollIntoView({ behavior: "smooth" });
-    }, [messages?.length]);
+        if (prevCount.current !== undefined && messageCount !== undefined && messageCount > prevCount.current) {
+            bottomRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+        }
+        prevCount.current = messageCount;
+    }, [messageCount]);
 
     const handleSend = async (e: React.FormEvent) => {
         e.preventDefault();
@@ -86,7 +121,7 @@ export default function TicketDetailPage() {
                     <img
                         src={assetUrl(asset, true)}
                         alt={asset.split("/").pop()}
-                        className="max-h-48 max-w-xs rounded-xl border border-border object-cover hover:opacity-90 transition-opacity"
+                        className="max-h-48 max-w-full rounded-xl border border-border object-cover hover:opacity-90 transition-opacity"
                     />
                 </a>
             );
@@ -97,7 +132,7 @@ export default function TicketDetailPage() {
                     key={asset}
                     src={assetUrl(asset, true)}
                     controls
-                    className="max-h-48 max-w-xs rounded-xl border border-border"
+                    className="max-h-48 max-w-full rounded-xl border border-border"
                 />
             );
         }
@@ -143,119 +178,60 @@ export default function TicketDetailPage() {
                 <ArrowLeft size={16} /> Zurück zur Übersicht
             </button>
 
-            {/* Ticket Header */}
-            <div className="bg-surface2/50 border border-border rounded-2xl p-6 space-y-3">
-                <div className="flex items-start justify-between gap-4">
-                    <div>
-                        <p className="text-xs text-secondary font-mono mb-1">#{ticket.ticketNumber}</p>
-                        <h1 className="text-xl font-bold">{ticket.title}</h1>
-                    </div>
-                    <div className="flex items-center gap-2 shrink-0">
-                        {ticket.status === "closed" ? (
-                            <>
-                                <span className="text-xs font-medium px-2 py-1 rounded-full bg-border/50 text-secondary">
-                                    Geschlossen
-                                </span>
-                                <button
-                                    onClick={handleReopen}
-                                    disabled={closing}
-                                    className="px-4 py-2 text-sm border border-border rounded-xl text-secondary hover:text-primary hover:border-accent/50 transition-all disabled:opacity-50"
-                                >
-                                    Wieder öffnen
-                                </button>
-                            </>
-                        ) : (
-                            <>
-                                {ticket.waitingOn === "support" ? (
-                                    <span className="text-xs font-medium px-2 py-1 rounded-full bg-orange-500/20 text-orange-400">
-                                        Warten auf uns
-                                    </span>
-                                ) : (
-                                    <span className="text-xs font-medium px-2 py-1 rounded-full bg-blue-500/20 text-blue-400">
-                                        Warten auf User
-                                    </span>
-                                )}
-                                <button
-                                    onClick={handleClose}
-                                    disabled={closing}
-                                    className="px-4 py-2 text-sm border border-border rounded-xl text-secondary hover:text-primary hover:border-accent/50 transition-all disabled:opacity-50"
-                                >
-                                    Schließen
-                                </button>
-                            </>
-                        )}
-                    </div>
+            <header className="space-y-3 border-b border-border pb-6">
+                <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+                    <h1 className="text-2xl font-bold tracking-[-0.02em] [overflow-wrap:anywhere]">{ticket.title}</h1>
+                    <button
+                        onClick={ticket.status === "closed" ? handleReopen : handleClose}
+                        disabled={closing}
+                        className="shrink-0 self-start rounded-xl border border-border px-4 py-2 text-sm font-semibold text-primary transition-colors hover:border-accent/60 disabled:opacity-50"
+                    >
+                        {ticket.status === "closed" ? "Wieder öffnen" : "Ticket schließen"}
+                    </button>
                 </div>
-
-                <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 text-sm pt-2 border-t border-border">
-                    <div>
-                        <p className="text-xs text-secondary mb-0.5">App</p>
-                        <p className="text-primary">{ticket.appName}</p>
-                    </div>
-                    <div>
-                        <p className="text-xs text-secondary mb-0.5">User ID</p>
-                        <p className="text-primary font-mono text-xs">{ticket.externalUserId}</p>
-                    </div>
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-sm text-secondary">
+                    <TicketStatus status={ticket.status} waitingOn={ticket.waitingOn} />
+                    <span>#{ticket.ticketNumber}</span>
+                    <span>{ticket.appName}</span>
                     {ticket.email && (
-                        <div>
-                            <p className="text-xs text-secondary mb-0.5">E-Mail</p>
-                            <p className="text-primary">{ticket.email}</p>
-                        </div>
+                        <a href={`mailto:${ticket.email}`} className="break-all text-accent hover:underline">
+                            {ticket.email}
+                        </a>
                     )}
+                    <span className="break-all">User-ID: {ticket.externalUserId}</span>
                 </div>
+            </header>
 
-                <div className="pt-2 border-t border-border">
-                    <p className="text-xs text-secondary mb-1">Beschreibung</p>
-                    <p className="text-sm text-primary whitespace-pre-wrap">{ticket.description}</p>
-                    {ticket.assets && ticket.assets.length > 0 && (
-                        <div className="flex flex-wrap gap-2 mt-3 pt-2 border-t border-border/50">
-                            {ticket.assets.map(renderAsset)}
-                        </div>
-                    )}
-                </div>
+            {/* Verlauf: die Beschreibung ist die erste Nachricht des Nutzers */}
+            <div className="space-y-5">
+                <Message author="User" time={formatTime(ticket.createdAt)} body={ticket.description}>
+                    {ticket.assets?.map(renderAsset)}
+                </Message>
+                {messages.map((msg) => (
+                    <Message
+                        key={msg._id}
+                        fromSupport={!msg.externalAuthorId}
+                        author={msg.authorName}
+                        time={formatTime(msg.createdAt)}
+                        body={msg.body}
+                    >
+                        {msg.assets?.map(renderAsset)}
+                    </Message>
+                ))}
+                <div ref={bottomRef} className="scroll-mb-40" />
             </div>
 
-            {/* Chat */}
-            <div className="border border-border rounded-2xl overflow-hidden flex flex-col">
-                <div className="px-4 py-3 border-b border-border bg-surface2/30">
-                    <p className="text-sm font-medium">Verlauf</p>
-                </div>
-
-                {/* Messages */}
-                <div className="p-4 space-y-3 max-h-96 overflow-y-auto">
-                    {messages.length === 0 ? (
-                        <p className="text-secondary text-sm text-center py-4">Noch keine Nachrichten.</p>
-                    ) : (
-                        messages.map((msg) => (
-                            <div key={msg._id} className="flex flex-col gap-0.5">
-                                <div className="flex items-center gap-2">
-                                    <span className="text-xs font-medium text-accent">{msg.authorName}</span>
-                                    <span className="text-xs text-secondary">{formatTime(msg.createdAt)}</span>
-                                </div>
-                                <p className="text-sm text-primary bg-surface2/50 rounded-xl px-3 py-2 whitespace-pre-wrap">
-                                    {msg.body}
-                                </p>
-                                {msg.assets && msg.assets.length > 0 && (
-                                    <div className="flex flex-wrap gap-2 mt-1">
-                                        {msg.assets.map(renderAsset)}
-                                    </div>
-                                )}
-                            </div>
-                        ))
-                    )}
-                    <div ref={bottomRef} />
-                </div>
-
-                {/* Send form — only shown when ticket is open */}
-                {ticket.status === "open" && (
+            {/* Antworten geht nur bei offenen Tickets */}
+            {ticket.status === "open" && (
                     <form
                         onSubmit={handleSend}
-                        className="flex items-end gap-2 p-4 border-t border-border bg-surface2/20"
+                        className="sticky bottom-0 flex items-end gap-2 border-t border-border bg-background py-4"
                     >
                         <textarea
                             value={body}
                             onChange={(e) => setBody(e.target.value)}
-                            placeholder="Nachricht schreiben…"
+                            placeholder="Antwort schreiben…"
+                            aria-label="Antwort"
                             disabled={sending}
                             rows={2}
                             onKeyDown={(e) => {
@@ -268,14 +244,14 @@ export default function TicketDetailPage() {
                         />
                         <button
                             type="submit"
+                            aria-label="Senden"
                             disabled={sending || !body.trim()}
                             className="p-2.5 bg-accent text-background rounded-xl hover:opacity-90 transition-all disabled:opacity-50 disabled:cursor-not-allowed shrink-0"
                         >
                             {sending ? <Loader2 size={18} className="animate-spin" /> : <Send size={18} />}
                         </button>
                     </form>
-                )}
-            </div>
+            )}
         </div>
     );
 }

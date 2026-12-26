@@ -77,7 +77,7 @@ export function AppDropdown() {
         return (
             <button
                 onClick={() => router.push("/admin/create-app")}
-                className="flex items-center gap-2 px-4 py-2 bg-surface2/50 backdrop-blur-xl border border-border rounded-xl hover:bg-surface2 transition-all duration-200"
+                className="flex items-center gap-2 px-4 py-2 bg-surface2/50 border border-border rounded-xl hover:bg-surface2 transition-all duration-200"
             >
                 <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
@@ -92,7 +92,7 @@ export function AppDropdown() {
             <div className="relative" ref={dropdownRef}>
                 <button
                     onClick={() => setIsOpen(!isOpen)}
-                    className="flex items-center gap-3 px-4 py-2.5 bg-surface2/50 backdrop-blur-xl border border-border rounded-xl hover:bg-surface2 transition-all duration-200 min-w-[200px]"
+                    className="flex items-center gap-3 px-4 py-2.5 bg-surface2/50 border border-border rounded-xl hover:bg-surface2 transition-all duration-200 min-w-[200px]"
                 >
                     <div className="flex-1 text-left">
                         <div className="text-sm font-medium text-primary">

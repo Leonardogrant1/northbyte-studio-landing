@@ -5,7 +5,7 @@ export interface SparklineProps {
     height?: number;
 }
 
-export function SparklineChart({ data, color = "#5EE7FF", width = 80, height = 40 }: SparklineProps) {
+export function SparklineChart({ data, color = "#80dafe", width = 80, height = 40 }: SparklineProps) {
     const min = Math.min(...data);
     const max = Math.max(...data);
     const range = max - min || 1;

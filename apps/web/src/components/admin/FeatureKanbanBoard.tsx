@@ -17,7 +17,7 @@ interface FeatureKanbanBoardProps {
 }
 
 export function FeatureKanbanBoard({ appId }: FeatureKanbanBoardProps) {
-  const features = useQuery(api.features.queries.getByApp, { appId }) || [];
+  const features = useQuery(api.features.queries.getByApp, { appId });
   const updateFeature = useMutation(api.features.mutations.update);
 
   const handleStatusChange = (featureId: string, newStatus: string) => {
@@ -26,7 +26,7 @@ export function FeatureKanbanBoard({ appId }: FeatureKanbanBoardProps) {
 
   return (
     <GenericKanbanBoard<Feature>
-      items={features as Feature[]}
+      items={features as Feature[] | undefined}
       columns={FEATURE_COLUMNS}
       onStatusChange={handleStatusChange}
     />

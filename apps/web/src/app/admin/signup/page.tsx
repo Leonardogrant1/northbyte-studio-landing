@@ -3,7 +3,9 @@
 import { useState, useEffect, Suspense } from "react";
 import { useSignUp } from "@clerk/nextjs";
 import { useRouter, useSearchParams } from "next/navigation";
+import Link from "next/link";
 import { motion } from "framer-motion";
+import { AuthShell, authButtonClass, authLinkClass } from "@/components/admin/AuthShell";
 import { useQuery, useMutation, useConvexAuth } from "convex/react";
 import { api } from "@repo/backend/convex/_generated/api";
 import { Id } from "@repo/backend/convex/_generated/dataModel";
@@ -154,213 +156,193 @@ function AdminSignUpPage() {
     }, [pendingInvite, isAuthenticated, createUserFromInvite, router]);
 
     return (
-        <div className="min-h-screen bg-background flex items-center justify-center p-4">
-            <motion.div
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                className="w-full max-w-md"
-            >
-                <div className="text-center mb-8">
-                    <h1 className="text-4xl font-bold mb-2">Registrierung</h1>
-                    <p className="text-secondary">NorthByte Studio Dashboard</p>
-                </div>
-
-                <div className="bg-surface2/50 backdrop-blur-xl border border-border rounded-3xl p-8 shadow-2xl">
-                    {!pendingVerification ? (
-                        <form onSubmit={handleSubmit} className="space-y-6">
-                            {error && (
-                                <motion.div
-                                    initial={{ opacity: 0, scale: 0.95 }}
-                                    animate={{ opacity: 1, scale: 1 }}
-                                    className="p-4 bg-red-500/10 border border-red-500/20 rounded-xl text-red-400 text-sm"
-                                >
-                                    {error}
-                                </motion.div>
-                            )}
-
-                            <div className="grid grid-cols-2 gap-4">
-                                <div className="space-y-2">
-                                    <label htmlFor="firstName" className="text-sm font-medium text-secondary">
-                                        Vorname
-                                    </label>
-                                    <input
-                                        type="text"
-                                        id="firstName"
-                                        value={firstName}
-                                        onChange={(e) => setFirstName(e.target.value)}
-                                        required
-                                        disabled={loading}
-                                        className="w-full bg-surface2 border border-border rounded-xl px-4 py-3 text-primary focus:outline-none focus:border-accent focus:ring-1 focus:ring-accent transition-all disabled:opacity-50"
-                                        placeholder="Max"
-                                    />
-                                </div>
-                                <div className="space-y-2">
-                                    <label htmlFor="lastName" className="text-sm font-medium text-secondary">
-                                        Nachname
-                                    </label>
-                                    <input
-                                        type="text"
-                                        id="lastName"
-                                        value={lastName}
-                                        onChange={(e) => setLastName(e.target.value)}
-                                        required
-                                        disabled={loading}
-                                        className="w-full bg-surface2 border border-border rounded-xl px-4 py-3 text-primary focus:outline-none focus:border-accent focus:ring-1 focus:ring-accent transition-all disabled:opacity-50"
-                                        placeholder="Mustermann"
-                                    />
-                                </div>
-                            </div>
-
-                            <div className="space-y-2">
-                                <label htmlFor="email" className="text-sm font-medium text-secondary">
-                                    E-Mail
-                                </label>
-                                <input
-                                    type="email"
-                                    id="email"
-                                    value={email}
-                                    onChange={(e) => !tokenFromUrl && setEmail(e.target.value)}
-                                    readOnly={!!tokenFromUrl}
-                                    required
-                                    disabled={loading}
-                                    className={`w-full bg-surface2 border border-border rounded-xl px-4 py-3 text-primary focus:outline-none focus:border-accent focus:ring-1 focus:ring-accent transition-all disabled:opacity-50 ${tokenFromUrl ? "opacity-70 cursor-default" : ""}`}
-                                    placeholder="deine@email.com"
-                                />
-                                {/* Token path feedback */}
-                                {tokenFromUrl && inviteByToken === null && (
-                                    <p className="text-xs text-red-400">Dieser Einladungslink ist ungültig oder wurde bereits verwendet.</p>
-                                )}
-                                {tokenFromUrl && inviteByToken && (
-                                    <p className="text-xs text-green-400">Einladung gefunden — Rolle: {inviteByToken.role}</p>
-                                )}
-                                {/* Email path feedback */}
-                                {!tokenFromUrl && email.length > 3 && inviteByEmail === null && (
-                                    <p className="text-xs text-red-400">Keine Einladung für diese E-Mail gefunden.</p>
-                                )}
-                                {!tokenFromUrl && email.length > 3 && inviteByEmail && (
-                                    <p className="text-xs text-green-400">Einladung gefunden — Rolle: {inviteByEmail.role}</p>
-                                )}
-                            </div>
-
-                            <div className="space-y-2">
-                                <label htmlFor="password" className="text-sm font-medium text-secondary">
-                                    Passwort
-                                </label>
-                                <input
-                                    type="password"
-                                    id="password"
-                                    value={password}
-                                    onChange={(e) => setPassword(e.target.value)}
-                                    required
-                                    disabled={loading}
-                                    className="w-full bg-surface2 border border-border rounded-xl px-4 py-3 text-primary focus:outline-none focus:border-accent focus:ring-1 focus:ring-accent transition-all disabled:opacity-50"
-                                    placeholder="••••••••"
-                                />
-                                <p className="text-xs text-secondary/70">Mindestens 8 Zeichen</p>
-                            </div>
-
-                            <div className="space-y-2">
-                                <label htmlFor="confirmPassword" className="text-sm font-medium text-secondary">
-                                    Passwort bestätigen
-                                </label>
-                                <input
-                                    type="password"
-                                    id="confirmPassword"
-                                    value={confirmPassword}
-                                    onChange={(e) => setConfirmPassword(e.target.value)}
-                                    required
-                                    disabled={loading}
-                                    className="w-full bg-surface2 border border-border rounded-xl px-4 py-3 text-primary focus:outline-none focus:border-accent focus:ring-1 focus:ring-accent transition-all disabled:opacity-50"
-                                    placeholder="••••••••"
-                                />
-                            </div>
-
-                            <button
-                                type="submit"
-                                disabled={loading || !isLoaded}
-                                className="w-full py-4 bg-primary text-background font-bold text-lg rounded-xl hover:bg-white hover:scale-[1.01] transition-all shadow-lg active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed"
-                            >
-                                {loading ? "Wird registriert..." : "Registrieren"}
-                            </button>
-                        </form>
-                    ) : (
-                        <form onSubmit={handleVerification} className="space-y-6">
-                            {error && (
-                                <motion.div
-                                    initial={{ opacity: 0, scale: 0.95 }}
-                                    animate={{ opacity: 1, scale: 1 }}
-                                    className="p-4 bg-red-500/10 border border-red-500/20 rounded-xl text-red-400 text-sm"
-                                >
-                                    {error}
-                                </motion.div>
-                            )}
-
-                            <div className="text-center mb-6">
-                                <p className="text-secondary">
-                                    Wir haben einen Verifizierungscode an <strong className="text-primary">{email}</strong> gesendet.
-                                </p>
-                            </div>
-
-                            <div className="space-y-2">
-                                <label htmlFor="code" className="text-sm font-medium text-secondary">
-                                    Verifizierungscode
-                                </label>
-                                <input
-                                    type="text"
-                                    id="code"
-                                    value={verificationCode}
-                                    onChange={(e) => setVerificationCode(e.target.value)}
-                                    required
-                                    disabled={loading}
-                                    autoFocus
-                                    maxLength={6}
-                                    className="w-full bg-surface2 border border-border rounded-xl px-4 py-3 text-primary text-center text-2xl tracking-widest font-mono focus:outline-none focus:border-accent focus:ring-1 focus:ring-accent transition-all disabled:opacity-50"
-                                    placeholder="000000"
-                                />
-                                <p className="text-xs text-secondary/70">
-                                    Geben Sie den 6-stelligen Code aus Ihrer E-Mail ein
-                                </p>
-                            </div>
-
-                            <button
-                                type="submit"
-                                disabled={loading || !isLoaded}
-                                className="w-full py-4 bg-primary text-background font-bold text-lg rounded-xl hover:bg-white hover:scale-[1.01] transition-all shadow-lg active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed"
-                            >
-                                {loading ? "Wird verifiziert..." : "Verifizieren"}
-                            </button>
-
-                            <button
-                                type="button"
-                                onClick={() => {
-                                    setPendingVerification(false);
-                                    setVerificationCode("");
-                                    setError("");
-                                }}
-                                className="w-full text-sm text-accent hover:underline"
-                            >
-                                ← Zurück zur Registrierung
-                            </button>
-                        </form>
+        <AuthShell
+            title="Registrierung"
+            footer={
+                <>
+                    <Link href="/admin/login" className={authLinkClass}>Bereits registriert? Zum Login</Link>
+                    <Link href="/" className={authLinkClass}>Zurück zur Hauptseite</Link>
+                </>
+            }
+        >
+            {!pendingVerification ? (
+                <form onSubmit={handleSubmit} className="space-y-6">
+                    {error && (
+                        <motion.div
+                            initial={{ opacity: 0, scale: 0.95 }}
+                            animate={{ opacity: 1, scale: 1 }}
+                            className="p-4 bg-red-500/10 border border-red-500/20 rounded-xl text-red-400 text-sm"
+                        >
+                            {error}
+                        </motion.div>
                     )}
-                </div>
 
-                <div className="text-center mt-6 space-y-2">
-                    <a
-                        href="/admin/login"
-                        className="block text-sm text-secondary hover:text-accent transition-colors"
+                    <div className="grid grid-cols-2 gap-4">
+                        <div className="space-y-2">
+                            <label htmlFor="firstName" className="text-sm font-medium text-secondary">
+                                Vorname
+                            </label>
+                            <input
+                                type="text"
+                                id="firstName"
+                                value={firstName}
+                                onChange={(e) => setFirstName(e.target.value)}
+                                required
+                                disabled={loading}
+                                className="w-full bg-surface2 border border-border rounded-xl px-4 py-3 text-primary focus:outline-none focus:border-accent focus:ring-1 focus:ring-accent transition-all disabled:opacity-50"
+                                placeholder="Max"
+                            />
+                        </div>
+                        <div className="space-y-2">
+                            <label htmlFor="lastName" className="text-sm font-medium text-secondary">
+                                Nachname
+                            </label>
+                            <input
+                                type="text"
+                                id="lastName"
+                                value={lastName}
+                                onChange={(e) => setLastName(e.target.value)}
+                                required
+                                disabled={loading}
+                                className="w-full bg-surface2 border border-border rounded-xl px-4 py-3 text-primary focus:outline-none focus:border-accent focus:ring-1 focus:ring-accent transition-all disabled:opacity-50"
+                                placeholder="Mustermann"
+                            />
+                        </div>
+                    </div>
+
+                    <div className="space-y-2">
+                        <label htmlFor="email" className="text-sm font-medium text-secondary">
+                            E-Mail
+                        </label>
+                        <input
+                            type="email"
+                            id="email"
+                            value={email}
+                            onChange={(e) => !tokenFromUrl && setEmail(e.target.value)}
+                            readOnly={!!tokenFromUrl}
+                            required
+                            disabled={loading}
+                            className={`w-full bg-surface2 border border-border rounded-xl px-4 py-3 text-primary focus:outline-none focus:border-accent focus:ring-1 focus:ring-accent transition-all disabled:opacity-50 ${tokenFromUrl ? "opacity-70 cursor-default" : ""}`}
+                            placeholder="deine@email.com"
+                        />
+                        {/* Token path feedback */}
+                        {tokenFromUrl && inviteByToken === null && (
+                            <p className="text-xs text-red-400">Dieser Einladungslink ist ungültig oder wurde bereits verwendet.</p>
+                        )}
+                        {tokenFromUrl && inviteByToken && (
+                            <p className="text-xs text-green-400">Einladung gefunden — Rolle: {inviteByToken.role}</p>
+                        )}
+                        {/* Email path feedback */}
+                        {!tokenFromUrl && email.length > 3 && inviteByEmail === null && (
+                            <p className="text-xs text-red-400">Keine Einladung für diese E-Mail gefunden.</p>
+                        )}
+                        {!tokenFromUrl && email.length > 3 && inviteByEmail && (
+                            <p className="text-xs text-green-400">Einladung gefunden — Rolle: {inviteByEmail.role}</p>
+                        )}
+                    </div>
+
+                    <div className="space-y-2">
+                        <label htmlFor="password" className="text-sm font-medium text-secondary">
+                            Passwort
+                        </label>
+                        <input
+                            type="password"
+                            id="password"
+                            value={password}
+                            onChange={(e) => setPassword(e.target.value)}
+                            required
+                            disabled={loading}
+                            className="w-full bg-surface2 border border-border rounded-xl px-4 py-3 text-primary focus:outline-none focus:border-accent focus:ring-1 focus:ring-accent transition-all disabled:opacity-50"
+                            placeholder="••••••••"
+                        />
+                        <p className="text-xs text-secondary/70">Mindestens 8 Zeichen</p>
+                    </div>
+
+                    <div className="space-y-2">
+                        <label htmlFor="confirmPassword" className="text-sm font-medium text-secondary">
+                            Passwort bestätigen
+                        </label>
+                        <input
+                            type="password"
+                            id="confirmPassword"
+                            value={confirmPassword}
+                            onChange={(e) => setConfirmPassword(e.target.value)}
+                            required
+                            disabled={loading}
+                            className="w-full bg-surface2 border border-border rounded-xl px-4 py-3 text-primary focus:outline-none focus:border-accent focus:ring-1 focus:ring-accent transition-all disabled:opacity-50"
+                            placeholder="••••••••"
+                        />
+                    </div>
+
+                    <button
+                        type="submit"
+                        disabled={loading || !isLoaded}
+                        className={authButtonClass}
                     >
-                        Bereits registriert? Zum Login →
-                    </a>
-                    <a
-                        href="/"
-                        className="block text-sm text-secondary hover:text-accent transition-colors"
+                        {loading ? "Wird registriert..." : "Registrieren"}
+                    </button>
+                </form>
+            ) : (
+                <form onSubmit={handleVerification} className="space-y-6">
+                    {error && (
+                        <motion.div
+                            initial={{ opacity: 0, scale: 0.95 }}
+                            animate={{ opacity: 1, scale: 1 }}
+                            className="p-4 bg-red-500/10 border border-red-500/20 rounded-xl text-red-400 text-sm"
+                        >
+                            {error}
+                        </motion.div>
+                    )}
+
+                    <div className="text-center mb-6">
+                        <p className="text-secondary">
+                            Wir haben einen Verifizierungscode an <strong className="text-primary">{email}</strong> gesendet.
+                        </p>
+                    </div>
+
+                    <div className="space-y-2">
+                        <label htmlFor="code" className="text-sm font-medium text-secondary">
+                            Verifizierungscode
+                        </label>
+                        <input
+                            type="text"
+                            id="code"
+                            value={verificationCode}
+                            onChange={(e) => setVerificationCode(e.target.value)}
+                            required
+                            disabled={loading}
+                            autoFocus
+                            maxLength={6}
+                            className="w-full bg-surface2 border border-border rounded-xl px-4 py-3 text-primary text-center text-2xl tracking-widest font-mono focus:outline-none focus:border-accent focus:ring-1 focus:ring-accent transition-all disabled:opacity-50"
+                            placeholder="000000"
+                        />
+                        <p className="text-xs text-secondary/70">
+                            Geben Sie den 6-stelligen Code aus Ihrer E-Mail ein
+                        </p>
+                    </div>
+
+                    <button
+                        type="submit"
+                        disabled={loading || !isLoaded}
+                        className={authButtonClass}
                     >
-                        ← Zurück zur Hauptseite
-                    </a>
-                </div>
-            </motion.div>
-        </div>
+                        {loading ? "Wird verifiziert..." : "Verifizieren"}
+                    </button>
+
+                    <button
+                        type="button"
+                        onClick={() => {
+                            setPendingVerification(false);
+                            setVerificationCode("");
+                            setError("");
+                        }}
+                        className="w-full text-sm text-accent hover:underline"
+                    >
+                        ← Zurück zur Registrierung
+                    </button>
+                </form>
+            )}
+        </AuthShell>
     );
 }
 

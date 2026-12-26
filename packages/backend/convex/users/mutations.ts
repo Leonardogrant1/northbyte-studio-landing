@@ -150,6 +150,14 @@ export const deleteUser = mutation({
         await ctx.db.delete(referral._id);
       }
 
+      const renewals = await ctx.db
+        .query("affiliate_renewal")
+        .withIndex("by_affiliate", (q) => q.eq("affiliateId", profile._id))
+        .collect();
+      for (const renewal of renewals) {
+        await ctx.db.delete(renewal._id);
+      }
+
       const leads = await ctx.db
         .query("affiliate_lead")
         .withIndex("by_affiliate", (q) => q.eq("affiliateId", profile._id))

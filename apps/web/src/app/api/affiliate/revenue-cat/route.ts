@@ -12,7 +12,7 @@ const HANDLED_EVENTS = [
   "RENEWAL",
   "CANCELLATION",
   "UNCANCELLATION",
-  "REFUND",
+  "REFUND_REVERSED",
   "EXPIRATION",
 ] as const;
 type HandledEvent = (typeof HANDLED_EVENTS)[number];
@@ -73,10 +73,13 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ received: true }, { status: 200 });
     }
 
+    // RevenueCat hat kein REFUND-Event: Rückerstattungen kommen als CANCELLATION mit negativem Preis
+    const isRefund = event.type === "CANCELLATION" && (event.price ?? 0) < 0;
+
     await convex.mutation(api.affiliate_referral.mutations.handleRevenueCatEvent, { serverSecret: convexServerSecret(),
       rcAppId: event.app_id,
       appUserId: event.app_user_id,
-      event: event.type as HandledEvent,
+      event: isRefund ? "REFUND" : (event.type as HandledEvent),
       periodType: event.period_type,
       isTrialConversion: event.is_trial_conversion,
       productId: event.product_id,

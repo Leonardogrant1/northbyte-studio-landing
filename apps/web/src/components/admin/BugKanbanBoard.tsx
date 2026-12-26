@@ -17,7 +17,7 @@ interface BugKanbanBoardProps {
 }
 
 export function BugKanbanBoard({ appId }: BugKanbanBoardProps) {
-  const bugs = useQuery(api.bugs.queries.getByApp, { appId }) || [];
+  const bugs = useQuery(api.bugs.queries.getByApp, { appId });
   const updateBug = useMutation(api.bugs.mutations.update);
 
   const handleStatusChange = (bugId: string, newStatus: string) => {
@@ -26,7 +26,7 @@ export function BugKanbanBoard({ appId }: BugKanbanBoardProps) {
 
   return (
     <GenericKanbanBoard<Bug>
-      items={bugs as Bug[]}
+      items={bugs as Bug[] | undefined}
       columns={BUG_COLUMNS}
       onStatusChange={handleStatusChange}
     />

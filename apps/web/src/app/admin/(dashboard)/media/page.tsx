@@ -66,7 +66,7 @@ export default function MediaPage() {
     return (
         <div className="space-y-6">
             <div>
-                <h1 className="text-3xl font-bold mb-1">Media</h1>
+                <h1 className="text-2xl sm:text-3xl font-bold tracking-[-0.02em] mb-1">Media</h1>
                 <p className="text-secondary">Wiederverwendbare Medien für Creator.</p>
             </div>
 

@@ -157,7 +157,7 @@ export function EditContentModal({ post, onClose }: EditContentModalProps) {
             />
 
             {/* Modal */}
-            <div className="relative w-full max-w-2xl max-h-[90vh] overflow-y-auto bg-surface rounded-2xl border border-border shadow-2xl">
+            <div className="relative w-full max-w-2xl max-h-[90dvh] overflow-y-auto bg-surface rounded-2xl border border-border shadow-2xl">
                 {/* Header */}
                 <div className="flex items-center justify-between px-6 py-5 border-b border-border sticky top-0 bg-surface z-10">
                     <h2 className="text-lg font-bold">Content bearbeiten</h2>

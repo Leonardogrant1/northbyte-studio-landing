@@ -96,7 +96,7 @@ export function AllProjectsView({ range, currency, customFrom, customTo }: Props
 
     return (
         <div className="flex flex-col gap-8">
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <MetricCard
                     label="Total Revenue"
                     value={loading ? "—" : formatRevenue(data?.totalRevenue ?? 0)}
@@ -104,7 +104,7 @@ export function AllProjectsView({ range, currency, customFrom, customTo }: Props
                     secondaryLabel="Proceeds"
                     secondaryValue={loading ? undefined : formatRevenue(data?.totalProceeds ?? 0)}
                     subtitle={loading ? "Loading…" : `across ${data?.appCount ?? 0} app${data?.appCount !== 1 ? "s" : ""}`}
-                    sparklineColor="#5EE7FF"
+                    sparklineColor="#80dafe"
                 />
                 <MetricCard
                     label="Total Expenses"
@@ -131,8 +131,8 @@ export function AllProjectsView({ range, currency, customFrom, customTo }: Props
                 ) : sortedExpenses.length === 0 ? (
                     <p className="text-secondary text-sm">No expenses in this period.</p>
                 ) : (
-                    <div className="bg-surface2/50 backdrop-blur-xl border border-border rounded-3xl overflow-hidden">
-                        <table className="w-full text-sm">
+                    <div className="bg-surface2/50 border border-border rounded-2xl overflow-hidden">
+                        <table className="table-stack w-full text-sm">
                             <thead>
                                 <tr className="border-b border-border text-secondary">
                                     <th className="text-left px-6 py-3 font-medium">Date</th>
@@ -151,11 +151,11 @@ export function AllProjectsView({ range, currency, customFrom, customTo }: Props
                                         className={`transition-colors hover:bg-surface2 ${i < sortedExpenses.length - 1 ? "border-b border-border" : ""}`}
                                     >
                                         <td className="px-6 py-3 text-secondary">{expense.date}</td>
-                                        <td className="px-6 py-3">{expense.description}</td>
+                                        <td data-main className="px-6 py-3">{expense.description}</td>
                                         <td className="px-6 py-3 text-secondary">{expense.vendorName}</td>
                                         <td className="px-6 py-3 text-secondary">{expense.categoryName}</td>
                                         <td className="px-6 py-3 text-right font-mono">{formatUsd(expense.amount_usd)}</td>
-                                        <td className="px-6 py-3 text-right font-mono text-secondary">
+                                        <td className={`px-6 py-3 text-right font-mono text-secondary ${expense.original_currency === "USD" ? "max-sm:hidden" : ""}`}>
                                             {expense.original_currency === "USD"
                                                 ? "—"
                                                 : `${expense.original_amount.toLocaleString("en-US", { minimumFractionDigits: 2 })} ${expense.original_currency}`}
@@ -163,7 +163,7 @@ export function AllProjectsView({ range, currency, customFrom, customTo }: Props
                                         <td className="px-6 py-3 text-center">
                                             <button
                                                 onClick={() => handleDeleteExpense(expense._id)}
-                                                className="text-secondary hover:text-red-500 transition-colors"
+                                                className="p-2 sm:p-0 text-secondary hover:text-red-500 transition-colors"
                                                 title="Delete expense"
                                             >
                                                 <Trash2 size={16} />

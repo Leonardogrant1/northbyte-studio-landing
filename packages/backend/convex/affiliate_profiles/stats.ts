@@ -8,31 +8,46 @@ export interface StatsFilter {
 }
 
 export interface AffiliateStats {
-  earned: number | null; // null bei "flat" — Pauschale hat keine Provisionsberechnung
-  revenue: number;       // voller Umsatz (Summe price) über konvertierte Referrals — nur Admin-Sicht
+  earned: number | null; // null bei "flat" ohne frühere Provisionen
+  revenue: number;       // voller Umsatz (Summe price) über erste Zahlungen und provisionsberechtigte Verlängerungen — nur Admin-Sicht
   proceeds: number;      // Umsatz nach Store-Abzug (price * takehomePercentage) — nur Admin-Sicht
-  net: number;           // Proceeds minus Affiliate-Cut (bei "flat": minus Deal-Betrag, kann negativ sein) — nur Admin-Sicht
+  net: number;           // Proceeds minus Affiliate-Cut (bei "flat" zusätzlich minus Deal-Betrag, kann negativ sein) — nur Admin-Sicht
   linkViews: number;     // Landing-Page-Views über /c/[code] (Summe viewCount aller Leads)
   storeClicks: number;   // Sessions, die danach Richtung App/Play Store gegangen sind
   clickThroughRate: number; // Views → Store-Klicks in %
   referredUsers: number;
   activeTrials: number;  // Referrals aktuell in der Testphase (status "on_trial")
   convertedUsers: number;
+  renewals: number;      // provisionsberechtigte, nicht erstattete Verlängerungen im Zeitraum
+  hasRenewals: boolean;  // jemals Verlängerungen mit Provision, unabhängig vom Zeitraum
   conversionRate: number;
   trialConversionRate: number; // konvertierte Trials ÷ gestartete Trials — wie viele Tester werden Zahler
   cancelRate: number;    // Kündigungen von Zahlern ÷ Zahler — Trial-Abbrüche zählen nicht
   refundRate: number;
 }
 
+type Payment = Doc<"affiliate_referral"> | Doc<"affiliate_renewal">;
+
 // Gemeinsame Stats-Berechnung für das Affiliate-Dashboard (getMyStats)
 // und die Admin-Übersicht (getAllWithStats), damit beide identisch rechnen.
 export function computeStats(
   profile: Doc<"affiliate_profiles">,
   allReferrals: Doc<"affiliate_referral">[],
+  allRenewals: Doc<"affiliate_renewal">[],
   allLeads: Doc<"affiliate_lead">[],
   filter: StatsFilter,
 ): AffiliateStats {
   const referrals = allReferrals.filter((r) => {
+    if (filter.fromMs !== undefined && r.createdAt < filter.fromMs) return false;
+    if (filter.toMs !== undefined && r.createdAt > filter.toMs) return false;
+    if (filter.environment !== undefined && (r.environment ?? "PRODUCTION") !== filter.environment) return false;
+    if (filter.appId !== undefined && r.appId !== filter.appId) return false;
+    return true;
+  });
+
+  // Verlängerungen zählen nach Zahlungsdatum, nicht nach dem Datum, an dem der User geworben wurde.
+  const renewals = allRenewals.filter((r) => {
+    if (!r.commissionable || r.refundedAt !== undefined) return false;
     if (filter.fromMs !== undefined && r.createdAt < filter.fromMs) return false;
     if (filter.toMs !== undefined && r.createdAt > filter.toMs) return false;
     if (filter.environment !== undefined && (r.environment ?? "PRODUCTION") !== filter.environment) return false;
@@ -58,30 +73,42 @@ export function computeStats(
   // hasConverted=true: first payment received and not refunded — affiliate is owed commission
   const earnedReferrals = referrals.filter((r) => r.hasConverted === true);
 
-  // Earnings: commission on developer takehome (after store cut), only for non-refunded conversions.
-  // takehome = price * takehomePercentage (e.g. 58.93 * 0.85 = 50.09 USD)
-  let earned: number | null = null;
-  if (profile.commissionType !== "flat") {
-    earned = earnedReferrals.reduce((sum, r) => {
-      if (!r.price) return sum;
-      const takehome = r.price * (r.takehomePercentage ?? 1);
-      if (profile.commissionType === "percentage") {
-        return sum + (takehome * profile.commissionAmount) / 100;
-      }
-      return sum + profile.commissionAmount;
-    }, 0);
-  }
+  const payments = [...earnedReferrals, ...renewals];
 
-  // Business-Sicht: voller Umsatz und Proceeds über dieselben Referrals wie earned.
-  const revenue = earnedReferrals.reduce((sum, r) => sum + (r.price ?? 0), 0);
-  const proceeds = earnedReferrals.reduce(
+  // Earnings: commission on developer takehome (after store cut), only for non-refunded payments.
+  // takehome = price * takehomePercentage (e.g. 58.93 * 0.85 = 50.09 USD)
+  // Jede Zahlung zählt mit dem Satz, der bei ihr festgehalten wurde.
+  const typeOf = (p: Payment) => p.commissionType ?? profile.commissionType;
+  const commissionOf = (p: Payment) => {
+    if (!p.price) return 0;
+    const amount = p.commissionAmount ?? profile.commissionAmount;
+    switch (typeOf(p)) {
+      case "percentage":
+        return (p.price * (p.takehomePercentage ?? 1) * amount) / 100;
+      case "fixed":
+        return amount;
+      case "flat":
+        return 0;
+    }
+  };
+
+  // Ungefiltert, damit die Anzeige nicht vom gewählten Zeitraum abhängt.
+  const hasCommissionHistory =
+    allReferrals.some((r) => r.hasConverted === true && typeOf(r) !== "flat") ||
+    allRenewals.some((r) => r.commissionable);
+  const earned =
+    profile.commissionType !== "flat" || hasCommissionHistory
+      ? payments.reduce((sum, p) => sum + commissionOf(p), 0)
+      : null;
+
+  // Business-Sicht: voller Umsatz und Proceeds über dieselben Zahlungen wie earned.
+  const revenue = payments.reduce((sum, r) => sum + (r.price ?? 0), 0);
+  const proceeds = payments.reduce(
     (sum, r) => sum + (r.price ?? 0) * (r.takehomePercentage ?? 1),
     0,
   );
-  const net =
-    profile.commissionType === "flat"
-      ? proceeds - profile.commissionAmount
-      : proceeds - (earned ?? 0);
+  const dealAmount = profile.commissionType === "flat" ? profile.commissionAmount : 0;
+  const net = proceeds - (earned ?? 0) - dealAmount;
 
   const referredCount = referrals.length;
   const convertedCount = converted.length;
@@ -100,6 +127,8 @@ export function computeStats(
     referredUsers: referredCount,
     activeTrials: referrals.filter((r) => r.status === "on_trial").length,
     convertedUsers: convertedCount,
+    renewals: renewals.length,
+    hasRenewals: allRenewals.some((r) => r.commissionable),
     conversionRate: referredCount > 0 ? (convertedCount / referredCount) * 100 : 0,
     trialConversionRate: trialsStarted.length > 0 ? (trialsConverted.length / trialsStarted.length) * 100 : 0,
     cancelRate: convertedCount > 0 ? (cancelled.length / convertedCount) * 100 : 0,

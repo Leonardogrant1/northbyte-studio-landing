@@ -31,6 +31,11 @@ export const getMyStats = query({
       .withIndex("by_affiliate", (q) => q.eq("affiliateId", profile._id))
       .collect();
 
+    const allRenewals = await ctx.db
+      .query("affiliate_renewal")
+      .withIndex("by_affiliate", (q) => q.eq("affiliateId", profile._id))
+      .collect();
+
     const allLeads = await ctx.db
       .query("affiliate_lead")
       .withIndex("by_affiliate", (q) => q.eq("affiliateId", profile._id))
@@ -44,7 +49,7 @@ export const getMyStats = query({
       cancelRate: _cancelRate,
       refundRate: _refundRate,
       ...affiliateVisible
-    } = computeStats(profile, allReferrals, allLeads, args);
+    } = computeStats(profile, allReferrals, allRenewals, allLeads, args);
     return affiliateVisible;
   },
 });
@@ -118,6 +123,11 @@ export const getAllWithStats = query({
           .withIndex("by_affiliate", (q) => q.eq("affiliateId", profile._id))
           .collect();
 
+        const renewals = await ctx.db
+          .query("affiliate_renewal")
+          .withIndex("by_affiliate", (q) => q.eq("affiliateId", profile._id))
+          .collect();
+
         const leads = await ctx.db
           .query("affiliate_lead")
           .withIndex("by_affiliate", (q) => q.eq("affiliateId", profile._id))
@@ -134,10 +144,11 @@ export const getAllWithStats = query({
           affiliateCode: profile.affiliateCode,
           commissionType: profile.commissionType,
           commissionAmount: profile.commissionAmount,
+          commissionOnRenewals: profile.commissionOnRenewals ?? false,
           isActive: profile.isActive,
           isStandalone: profile.userId === undefined,
           appIds: profile.appIds ?? [],
-          stats: computeStats(profile, referrals, leads, args),
+          stats: computeStats(profile, referrals, renewals, leads, args),
         };
       }),
     );

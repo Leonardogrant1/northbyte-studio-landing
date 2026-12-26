@@ -6,6 +6,90 @@
   --foreground-rgb: 244, 247, 255;
   --background-start-rgb: 7, 10, 15;
   --background-end-rgb: 7, 10, 15;
+
+  /* Farb-Token für tailwind.config.ts: --c-* Farbe, --a-* Grund-Deckkraft */
+  --c-background: 7 10 15;
+  --c-surface: 11 18 32;
+  --c-surface2: 15 26 45;
+  --c-border: 255 255 255;
+  --a-border: 0.08;
+  --c-primary: 244 247 255;
+  --c-secondary: 244 247 255;
+  --a-secondary: 0.7;
+  --c-muted: 244 247 255;
+  --a-muted: 0.45;
+  --c-accent: 94 231 255;
+}
+
+/* Admin-Panel und Login: „unter Wasser“, passend zur Startseite */
+.admin-theme {
+  --c-background: 2 18 48;
+  --c-surface: 5 29 71;
+  --c-surface2: 9 43 96;
+  --c-border: 128 218 254;
+  --a-border: 0.18;
+  --m-border: 0.3;
+  --c-primary: 255 255 255;
+  --c-secondary: 205 225 248;
+  --a-secondary: 0.85;
+  --c-muted: 205 225 248;
+  --a-muted: 0.65;
+  --c-accent: 128 218 254;
+  color: #fff;
+  color-scheme: dark;
+}
+
+/* Fenster sitzen oft in space-y-Containern und würden sonst um deren Abstand verrutschen */
+.admin-theme .fixed.inset-0 {
+  margin: 0;
+}
+
+/* iOS zoomt in Felder mit weniger als 16px hinein */
+@media (max-width: 1023px) {
+  .admin-theme :is(input, select, textarea) {
+    font-size: 16px;
+  }
+}
+
+/* Aktionen, die sonst erst beim Überfahren mit der Maus erscheinen */
+@media (hover: none) {
+  .admin-theme .touch-visible {
+    opacity: 1;
+  }
+}
+
+/* Tabellen, die auf dem Handy zu gestapelten Zeilen werden. data-main: eigene Zeile oben */
+@media (max-width: 639px) {
+  .table-stack,
+  .table-stack tbody {
+    display: block;
+  }
+  .table-stack thead {
+    display: none;
+  }
+  .table-stack tr {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 0.75rem;
+    padding: 0.875rem 1rem;
+  }
+  .table-stack td {
+    padding: 0;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .table-stack td:empty {
+    display: none;
+  }
+  .table-stack td[data-main] {
+    order: -1;
+    flex: 1 0 100%;
+    font-weight: 500;
+  }
+  .table-stack td:last-child {
+    margin-left: auto;
+  }
 }
 
 body {

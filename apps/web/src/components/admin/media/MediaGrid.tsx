@@ -166,7 +166,7 @@ export function MediaGrid({ items, apps, users, avatars, filters, onFilterChange
 
             {/* Grid */}
             {items === undefined ? (
-                <div className="grid grid-cols-3 sm:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3">
+                <div className="grid grid-cols-2 min-[480px]:grid-cols-3 sm:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3">
                     {Array.from({ length: 12 }).map((_, i) => (
                         <div key={i} className="rounded-xl bg-surface2 animate-pulse" style={{ aspectRatio: "9/16" }} />
                     ))}
@@ -177,7 +177,7 @@ export function MediaGrid({ items, apps, users, avatars, filters, onFilterChange
                     <p className="text-secondary/60 text-sm">Passe die Filter an oder lade etwas hoch.</p>
                 </div>
             ) : (
-                <div className="grid grid-cols-3 sm:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3">
+                <div className="grid grid-cols-2 min-[480px]:grid-cols-3 sm:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3">
                     {items.map((item) => (
                         <MediaCard key={item._id} item={item} onClick={() => onCardClick(item)} />
                     ))}

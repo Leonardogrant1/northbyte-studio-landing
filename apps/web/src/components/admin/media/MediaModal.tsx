@@ -64,7 +64,7 @@ export function MediaModal({ item, appName, avatarName, onClose, onDeleted }: Me
                         animate={{ scale: 1, opacity: 1 }}
                         exit={{ scale: 0.95, opacity: 0 }}
                         transition={{ type: "spring", duration: 0.3 }}
-                        className="relative bg-surface2 rounded-2xl overflow-hidden max-w-sm w-full shadow-2xl"
+                        className="relative bg-surface2 rounded-2xl max-h-[90dvh] overflow-y-auto max-w-sm w-full shadow-2xl"
                         onClick={(e) => e.stopPropagation()}
                     >
                         {/* Close */}
@@ -76,7 +76,7 @@ export function MediaModal({ item, appName, avatarName, onClose, onDeleted }: Me
                         </button>
 
                         {/* Media */}
-                        <div className="bg-black" style={{ aspectRatio: "9/16" }}>
+                        <div className="max-h-[60dvh] w-full bg-black" style={{ aspectRatio: "9/16" }}>
                             {item.type === "video" ? (
                                 <video
                                     key={item._id}

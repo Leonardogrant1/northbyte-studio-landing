@@ -393,9 +393,9 @@ export default function PostContentPage() {
                 </p>
             </div>
 
-            <div className="flex gap-8 items-start">
+            <div className="flex flex-col gap-8 lg:flex-row lg:flex-wrap lg:items-start">
                 {/* Left column */}
-                <div className="flex-1 min-w-0 space-y-6 max-w-xl">
+                <div className="w-full min-w-0 max-w-xl space-y-6 lg:w-auto lg:flex-1 lg:basis-80">
                     {/* Accounts */}
                     <section className="space-y-2">
                         <h2 className="text-xs font-semibold uppercase tracking-wide text-secondary">
@@ -586,7 +586,7 @@ export default function PostContentPage() {
 
                 {/* Right column: TikTok Settings */}
                 {hasTikTok && (
-                    <div className="w-72 flex-shrink-0 sticky top-6 space-y-3">
+                    <div className="w-full max-w-xl space-y-3 lg:sticky lg:top-24 lg:w-72 lg:flex-shrink-0">
                         <div className="flex items-center justify-between">
                             <h2 className="text-xs font-semibold uppercase tracking-wide text-secondary">
                                 TikTok
@@ -690,7 +690,7 @@ export default function PostContentPage() {
                 )}
                 {/* Instagram Settings */}
                 {hasInstagram && (
-                    <div className="w-72 flex-shrink-0 sticky top-6 space-y-3">
+                    <div className="w-full max-w-xl space-y-3 lg:sticky lg:top-24 lg:w-72 lg:flex-shrink-0">
                         <h2 className="text-xs font-semibold uppercase tracking-wide text-secondary">
                             Instagram
                         </h2>
@@ -801,7 +801,7 @@ export default function PostContentPage() {
                 )}
                 {/* X Settings */}
                 {hasX && (
-                    <div className="w-72 flex-shrink-0 sticky top-6 space-y-3">
+                    <div className="w-full max-w-xl space-y-3 lg:sticky lg:top-24 lg:w-72 lg:flex-shrink-0">
                         <div className="flex items-center justify-between">
                             <h2 className="text-xs font-semibold uppercase tracking-wide text-secondary">
                                 X

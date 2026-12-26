@@ -1,5 +1,6 @@
 import { internalMutation, mutation, MutationCtx } from "../_generated/server";
 import { v } from "convex/values";
+import { Doc } from "../_generated/dataModel";
 
 async function requireAdmin(ctx: MutationCtx) {
   const identity = await ctx.auth.getUserIdentity();
@@ -28,6 +29,30 @@ async function assertCodeAvailable(ctx: MutationCtx, code: string, excludeProfil
   if (openInvitesWithCode) throw new Error(`Der Affiliate-Code "${code}" ist bereits in einer offenen Einladung vergeben.`);
 }
 
+// Schreibt den bisherigen Satz an alle Zahlungen, die noch keinen eigenen haben (vor Einführung
+// der Felder gespeichert), damit ein neuer Satz nur für künftige Zahlungen gilt.
+async function freezeCommission(ctx: MutationCtx, profile: Doc<"affiliate_profiles">) {
+  const commission = { commissionType: profile.commissionType, commissionAmount: profile.commissionAmount };
+
+  const referrals = await ctx.db
+    .query("affiliate_referral")
+    .withIndex("by_affiliate", (q) => q.eq("affiliateId", profile._id))
+    .collect();
+  for (const referral of referrals) {
+    if (referral.convertedAt !== undefined && referral.commissionType === undefined) {
+      await ctx.db.patch(referral._id, commission);
+    }
+  }
+
+  const renewals = await ctx.db
+    .query("affiliate_renewal")
+    .withIndex("by_affiliate", (q) => q.eq("affiliateId", profile._id))
+    .collect();
+  for (const renewal of renewals) {
+    if (renewal.commissionType === undefined) await ctx.db.patch(renewal._id, commission);
+  }
+}
+
 // Admin-only — update commission settings and affiliate code for a profile.
 export const update = mutation({
   args: {
@@ -35,6 +60,7 @@ export const update = mutation({
     affiliateCode: v.string(),
     commissionType: v.union(v.literal("percentage"), v.literal("fixed"), v.literal("flat")),
     commissionAmount: v.number(),
+    commissionOnRenewals: v.optional(v.boolean()),
     isActive: v.boolean(),
     name: v.optional(v.string()),
     appIds: v.optional(v.array(v.id("apps"))),
@@ -55,11 +81,16 @@ export const update = mutation({
       throw new Error("Name darf nicht leer sein.");
     }
 
+    if (args.commissionType !== profile.commissionType || args.commissionAmount !== profile.commissionAmount) {
+      await freezeCommission(ctx, profile);
+    }
+
     await ctx.db.patch(args.profileId, {
       affiliateCode: code,
       commissionType: args.commissionType,
       commissionAmount: args.commissionAmount,
       isActive: args.isActive,
+      ...(args.commissionOnRenewals !== undefined ? { commissionOnRenewals: args.commissionOnRenewals } : {}),
       ...(args.name !== undefined ? { name: args.name.trim() } : {}),
       ...(args.appIds !== undefined ? { appIds: args.appIds } : {}),
     });

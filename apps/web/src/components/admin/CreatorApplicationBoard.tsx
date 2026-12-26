@@ -199,7 +199,7 @@ export function CreatorApplicationBoard({ appId }: CreatorApplicationBoardProps)
                 </div>
             )}
             <GenericKanbanBoard<CreatorApplicationKanbanItem>
-                items={applications}
+                items={allApplications === undefined ? undefined : applications}
                 columns={CREATOR_APPLICATION_COLUMNS}
                 onStatusChange={handleStatusChange}
                 renderCardContent={(item) => <ApplicationCard item={item} />}

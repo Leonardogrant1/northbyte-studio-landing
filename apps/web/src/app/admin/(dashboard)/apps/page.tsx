@@ -30,7 +30,7 @@ function AppsContent() {
     return (
         <div>
             <div className="mb-8">
-                <h1 className="text-3xl font-bold mb-2">Apps</h1>
+                <h1 className="text-2xl sm:text-3xl font-bold tracking-[-0.02em] mb-2">Apps</h1>
                 <p className="text-secondary">App-Einstellungen verwalten</p>
             </div>
 
@@ -140,7 +140,7 @@ function AnalyticsConfigForm({ appId, app }: { appId: Id<"apps">; app: AppDoc | 
     );
 
     return (
-        <div className="mt-8 bg-surface border border-border rounded-2xl p-8">
+        <div className="mt-8 bg-surface border border-border rounded-2xl p-4 sm:p-8">
             <h2 className="text-xl font-bold mb-1">Analytics Configuration</h2>
             <p className="text-secondary text-sm mb-6">Connect RevenueCat and PostHog to show real metrics on the analytics dashboard.</p>
 
@@ -360,7 +360,7 @@ function AppSettingsForm({ appId }: { appId: Id<"apps"> }) {
 
     return (
         <div className="max-w-2xl">
-            <form onSubmit={handleSubmit} className="bg-surface border border-border rounded-2xl p-8">
+            <form onSubmit={handleSubmit} className="bg-surface border border-border rounded-2xl p-4 sm:p-8">
                 {error && (
                     <div className="mb-6 p-4 bg-red-500/10 border border-red-500/20 rounded-xl text-red-400">{error}</div>
                 )}
@@ -502,7 +502,7 @@ function AppSettingsForm({ appId }: { appId: Id<"apps"> }) {
             <AnalyticsConfigForm appId={appId} app={app} />
 
             {/* Danger Zone */}
-            <div className="mt-8 bg-surface border border-red-500/20 rounded-2xl p-8">
+            <div className="mt-8 bg-surface border border-red-500/20 rounded-2xl p-4 sm:p-8">
                 <h2 className="text-2xl font-bold mb-2 text-red-400">Danger Zone</h2>
                 <p className="text-secondary mb-6">Once you delete an app, there is no going back. Please be certain.</p>
 

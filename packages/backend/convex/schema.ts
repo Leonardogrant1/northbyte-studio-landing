@@ -22,6 +22,8 @@ export default defineSchema({
         affiliateCode: v.string(),
         commissionType: v.union(v.literal("percentage"), v.literal("fixed"), v.literal("flat")),
         commissionAmount: v.number(),        // bei "flat": gezahlter Deal-Betrag (nur Info, keine Provisionsberechnung)
+        // true = Provision auch auf Verlängerungen; undefined/false = nur auf die erste Zahlung
+        commissionOnRenewals: v.optional(v.boolean()),
         isActive: v.boolean(),
         appIds: v.optional(v.array(v.id("apps"))), // Apps, in denen der Code gilt; undefined/leer = nirgends (strikt)
     }).index("by_user", ["userId"]),
@@ -70,6 +72,9 @@ export default defineSchema({
             v.literal("PROMOTIONAL"),
         )),
         takehomePercentage: v.optional(v.number()), // e.g. 0.85 — developer's share after store cut
+        // Provisionssatz zum Zeitpunkt der Zahlung; fehlt er, gilt der aktuelle Satz des Profils
+        commissionType: v.optional(v.union(v.literal("percentage"), v.literal("fixed"), v.literal("flat"))),
+        commissionAmount: v.optional(v.number()),
         hasConverted: v.optional(v.boolean()),       // true = first payment received, false = refunded
         environment: v.optional(v.union(
             v.literal("PRODUCTION"),
@@ -84,6 +89,32 @@ export default defineSchema({
     })
         .index("by_affiliate", ["affiliateId"])
         .index("by_rc_user", ["revenueCatUserId"]),
+
+    // Eine Zeile pro Abo-Verlängerung eines geworbenen Users (die erste Zahlung steht in affiliate_referral).
+    // Wird immer gespeichert, damit Rückerstattungen der richtigen Zahlung zugeordnet werden können.
+    affiliate_renewal: defineTable({
+        referralId: v.id("affiliate_referral"),
+        affiliateId: v.id("affiliate_profiles"),
+        appId: v.id("apps"),
+        transactionId: v.string(),
+        // Einstellung des Affiliates zum Zeitpunkt der Zahlung — späteres Umschalten ändert Altes nicht
+        commissionable: v.boolean(),
+        // Provisionssatz zum Zeitpunkt der Zahlung; fehlt er, gilt der aktuelle Satz des Profils
+        commissionType: v.optional(v.union(v.literal("percentage"), v.literal("fixed"), v.literal("flat"))),
+        commissionAmount: v.optional(v.number()),
+        productId: v.optional(v.string()),
+        price: v.number(),                          // USD
+        takehomePercentage: v.optional(v.number()),
+        environment: v.optional(v.union(
+            v.literal("PRODUCTION"),
+            v.literal("SANDBOX"),
+        )),
+        refundedAt: v.optional(v.number()),
+        createdAt: v.number(),
+    })
+        .index("by_affiliate", ["affiliateId"])
+        .index("by_referral", ["referralId"])
+        .index("by_transaction", ["transactionId"]),
 
     // Link-Funnel: ein Lead pro (Web-Session, Affiliate, App).
     // viewed        → Landing-Page-Hit über /c/[code]

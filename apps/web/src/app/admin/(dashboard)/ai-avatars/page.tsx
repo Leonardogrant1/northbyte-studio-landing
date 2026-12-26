@@ -122,7 +122,7 @@ function CreateModal({ onClose }: { onClose: () => void }) {
                 animate={{ scale: 1, opacity: 1 }}
                 exit={{ scale: 0.95, opacity: 0 }}
                 transition={{ type: "spring", duration: 0.3 }}
-                className="bg-surface2/95 border border-border rounded-2xl w-full max-w-md shadow-2xl overflow-y-auto max-h-[90vh]"
+                className="bg-surface2/95 border border-border rounded-2xl w-full max-w-md shadow-2xl overflow-y-auto max-h-[90dvh]"
                 onClick={(e) => e.stopPropagation()}
             >
                 <div className="flex items-center justify-between p-5 border-b border-border">
@@ -331,7 +331,7 @@ function EditModal({ avatar, onClose }: { avatar: AvatarDoc; onClose: () => void
                 animate={{ scale: 1, opacity: 1 }}
                 exit={{ scale: 0.95, opacity: 0 }}
                 transition={{ type: "spring", duration: 0.3 }}
-                className="bg-surface2/95 border border-border rounded-2xl w-full max-w-md shadow-2xl overflow-y-auto max-h-[90vh]"
+                className="bg-surface2/95 border border-border rounded-2xl w-full max-w-md shadow-2xl overflow-y-auto max-h-[90dvh]"
                 onClick={(e) => e.stopPropagation()}
             >
                 <div className="flex items-center justify-between p-5 border-b border-border">
@@ -451,7 +451,7 @@ function AvatarCard({ avatar, onDelete, onEdit }: { avatar: AvatarDoc; onDelete:
             <div className="p-4 space-y-2">
                 <div className="flex items-start justify-between gap-2">
                     <h3 className="font-semibold text-primary truncate">{avatar.name}</h3>
-                    <div className="flex items-center gap-1.5 opacity-0 group-hover:opacity-100 transition-opacity">
+                    <div className="flex items-center gap-1.5 touch-visible opacity-0 group-hover:opacity-100 transition-opacity">
                         <button onClick={onEdit} className="shrink-0 text-secondary hover:text-accent transition-colors">
                             <Pencil size={14} />
                         </button>
@@ -498,9 +498,9 @@ export default function AIAvatarsPage() {
 
     return (
         <div className="space-y-6">
-            <div className="flex items-start justify-between">
+            <div className="flex flex-wrap items-start justify-between gap-4">
                 <div>
-                    <h1 className="text-3xl font-bold mb-1">AI Avatars</h1>
+                    <h1 className="text-2xl sm:text-3xl font-bold tracking-[-0.02em] mb-1">AI Avatars</h1>
                     <p className="text-secondary">KI-Avatare erstellen und verwalten.</p>
                 </div>
                 <button

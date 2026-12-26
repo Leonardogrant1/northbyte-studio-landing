@@ -50,12 +50,12 @@ export default function CreatorDashboardPage() {
         <div className="max-w-4xl space-y-10">
             {/* Header */}
             <div>
-                <h1 className="text-3xl font-bold mb-1">{greeting}</h1>
+                <h1 className="text-2xl sm:text-3xl font-bold tracking-[-0.02em] mb-1">{greeting}</h1>
                 <p className="text-secondary">Hier ist eine Übersicht deiner Inhalte.</p>
             </div>
 
             {/* Stat cards */}
-            <section className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+            <section className="grid grid-cols-1 min-[420px]:grid-cols-2 xl:grid-cols-4 gap-4">
                 <StatCard
                     label="Ready to Post"
                     value={stats?.ready_to_post ?? 0}
@@ -98,7 +98,7 @@ export default function CreatorDashboardPage() {
                     </Link>
                 </div>
 
-                <div className="bg-surface2/50 backdrop-blur-xl border border-border rounded-2xl overflow-hidden">
+                <div className="bg-surface2/50 border border-border rounded-2xl overflow-hidden">
                     {recentPosts === undefined ? (
                         <div className="flex items-center justify-center py-12">
                             <div className="w-6 h-6 border-2 border-accent border-t-transparent rounded-full animate-spin" />

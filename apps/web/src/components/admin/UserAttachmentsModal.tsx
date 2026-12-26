@@ -131,7 +131,7 @@ export function UserAttachmentsModal({ userId, userEmail, onClose }: UserAttachm
 
     return (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
-            <div className="bg-surface2 border border-border rounded-2xl p-6 w-full max-w-lg shadow-2xl">
+            <div className="bg-surface2 border border-border rounded-2xl p-4 sm:p-6 w-full max-w-lg max-h-[90dvh] overflow-y-auto shadow-2xl">
                 <div className="flex items-center justify-between mb-1">
                     <h2 className="text-lg font-semibold">Anhänge</h2>
                     <button onClick={onClose} className="text-secondary hover:text-primary transition-colors">

@@ -176,7 +176,7 @@ export function UploadModal({ onClose, onUploaded }: UploadModalProps) {
                     animate={{ scale: 1, opacity: 1 }}
                     exit={{ scale: 0.95, opacity: 0 }}
                     transition={{ type: "spring", duration: 0.3 }}
-                    className="bg-surface2/95 border border-border rounded-2xl w-full max-w-md shadow-2xl overflow-y-auto max-h-[90vh]"
+                    className="bg-surface2/95 border border-border rounded-2xl w-full max-w-md shadow-2xl overflow-y-auto max-h-[90dvh]"
                     onClick={(e) => e.stopPropagation()}
                 >
                     <div className="flex items-center justify-between p-5 border-b border-border">

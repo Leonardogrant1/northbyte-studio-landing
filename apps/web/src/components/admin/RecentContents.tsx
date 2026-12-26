@@ -97,9 +97,9 @@ export function RecentContents({ showAll = false }: { showAll?: boolean }) {
             </div>
 
             {/* Table card */}
-            <div className="bg-surface2/50 backdrop-blur-xl border border-border rounded-2xl overflow-hidden">
+            <div className="bg-surface2/50 border border-border rounded-2xl overflow-hidden">
                 {/* Table header */}
-                <div className="grid grid-cols-[1fr_auto_auto_auto_auto] gap-4 px-5 py-3 border-b border-border">
+                <div className="hidden md:grid md:grid-cols-[minmax(0,1fr)_11rem_7.5rem_5rem_1.75rem] md:gap-4 px-5 py-3 border-b border-border">
                     <span className="text-xs font-semibold uppercase tracking-wide text-secondary">Titel</span>
                     <span className="text-xs font-semibold uppercase tracking-wide text-secondary text-right">Account</span>
                     <span className="text-xs font-semibold uppercase tracking-wide text-secondary text-right">Status</span>
@@ -132,12 +132,12 @@ export function RecentContents({ showAll = false }: { showAll?: boolean }) {
                         return (
                             <div
                                 key={post._id}
-                                className={`grid grid-cols-[1fr_auto_auto_auto_auto] gap-4 items-center px-5 py-4 transition-colors hover:bg-surface2/80 ${
+                                className={`flex flex-wrap gap-x-3 gap-y-2 md:grid md:grid-cols-[minmax(0,1fr)_11rem_7.5rem_5rem_1.75rem] md:gap-4 items-center px-4 sm:px-5 py-4 transition-colors hover:bg-surface2/80 ${
                                     idx !== posts.length - 1 ? "border-b border-border/50" : ""
                                 }`}
                             >
                                 {/* Title */}
-                                <div className="min-w-0">
+                                <div className="min-w-0 basis-full">
                                     <p className="font-medium text-sm text-primary truncate">{post.title}</p>
                                     {post.description && (
                                         <p className="text-xs text-secondary truncate mt-0.5">{post.description}</p>
@@ -145,7 +145,7 @@ export function RecentContents({ showAll = false }: { showAll?: boolean }) {
                                 </div>
 
                                 {/* Account */}
-                                <div className="text-right">
+                                <div className="min-w-0 truncate md:text-right">
                                     {post.account ? (
                                         <span className="text-xs text-secondary whitespace-nowrap">
                                             {platformEmoji}{" "}
@@ -169,7 +169,7 @@ export function RecentContents({ showAll = false }: { showAll?: boolean }) {
                                 </div>
 
                                 {/* Time */}
-                                <div className="text-right">
+                                <div className="ml-auto text-right">
                                     <span className="text-xs text-secondary whitespace-nowrap">
                                         {timeAgo(post.createdAt)}
                                     </span>
@@ -189,14 +189,14 @@ export function RecentContents({ showAll = false }: { showAll?: boolean }) {
                                                     accountId: post.accountId,
                                                 })
                                             }
-                                            className="p-1.5 rounded-lg text-secondary hover:text-primary hover:bg-surface2 transition-colors"
+                                            className="p-2 md:p-1.5 rounded-lg text-secondary hover:text-primary hover:bg-surface2 transition-colors"
                                             aria-label="Bearbeiten"
                                             title="Bearbeiten"
                                         >
                                             <Pencil size={14} />
                                         </button>
                                     ) : (
-                                        <div className="w-7" />
+                                        <div className="hidden w-7 md:block" />
                                     )}
                                 </div>
                             </div>

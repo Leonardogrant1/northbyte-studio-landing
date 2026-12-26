@@ -1,11 +1,14 @@
 "use client";
 
 import { useState, useMemo } from "react";
-import { Copy, Check, DollarSign, Users, TrendingUp, Eye, MousePointerClick, Timer } from "lucide-react";
+import { Copy, Check, DollarSign, Users, TrendingUp, Eye, MousePointerClick, Repeat, Timer } from "lucide-react";
 import { useConvexAuth, useQuery } from "convex/react";
 import { api } from "@repo/backend/convex/_generated/api";
 import { useCurrentUser } from "@/hooks/useCurrentUser";
 import { DateRangePicker } from "@/components/admin/DateRangePicker";
+import { EnvironmentSwitch } from "@/components/admin/EnvironmentSwitch";
+import { useAffiliateEnvironment } from "@/hooks/useAffiliateEnvironment";
+import { formatUsd } from "@/lib/affiliates";
 
 function todayIso() {
     const d = new Date();
@@ -64,12 +67,15 @@ export default function AffiliateDashboardPage() {
     })();
     const [from, setFrom] = useState(defaultFrom);
     const [to, setTo] = useState(today);
-    const [environment, setEnvironment] = useState<"PRODUCTION" | "SANDBOX">("PRODUCTION");
+    const { environment, setEnvironment, canSwitch } = useAffiliateEnvironment(user?.type === "admin");
 
     const fromMs = useMemo(() => isoToStartOfDayMs(from), [from]);
     const toMs = useMemo(() => isoToEndOfDayMs(to), [to]);
 
-    const stats = useQuery(api.affiliate_profiles.queries.getMyStats, isAuthenticated && !isFlat ? { fromMs, toMs, environment } : "skip");
+    const stats = useQuery(api.affiliate_profiles.queries.getMyStats, isAuthenticated ? { fromMs, toMs, environment } : "skip");
+
+    // Reine Pauschal-Deals sehen keine Statistik; wer vorher Provision verdient hat, behält sie.
+    const showStats = !isFlat || (stats?.earned ?? null) !== null;
 
     const affiliateCode = profile?.affiliateCode ?? null;
 
@@ -94,33 +100,24 @@ export default function AffiliateDashboardPage() {
         <div className="max-w-4xl space-y-10">
             <div className="flex items-start justify-between gap-4 flex-wrap">
                 <div>
-                    <h1 className="text-3xl font-bold mb-1">{greeting} 👋</h1>
+                    <h1 className="text-2xl sm:text-3xl font-bold tracking-[-0.02em] mb-1">{greeting} 👋</h1>
                     <p className="text-secondary">Dein Affiliate-Dashboard</p>
                 </div>
-                {!isFlat && (
-                    <div className="flex items-center gap-3">
-                        <button
-                            onClick={() => setEnvironment(e => e === "PRODUCTION" ? "SANDBOX" : "PRODUCTION")}
-                            className={`flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-medium border transition-all ${environment === "SANDBOX"
-                                ? "bg-yellow-500/10 border-yellow-500/30 text-yellow-400"
-                                : "border-border text-secondary hover:border-accent/50"
-                                }`}
-                        >
-                            <span className={`w-1.5 h-1.5 rounded-full ${environment === "SANDBOX" ? "bg-yellow-400" : "bg-green-400"}`} />
-                            {environment === "SANDBOX" ? "Sandbox" : "Production"}
-                        </button>
+                {showStats && (
+                    <div className="flex flex-wrap items-center gap-3">
+                        {canSwitch && <EnvironmentSwitch value={environment} onChange={setEnvironment} />}
                         <DateRangePicker from={from} to={to} onChange={(f, t) => { setFrom(f); setTo(t); }} />
                     </div>
                 )}
             </div>
 
             {/* Promo Code + Commission */}
-            <section className="bg-surface2/50 border border-border rounded-2xl p-6 flex flex-col sm:flex-row sm:items-center gap-6">
+            <section className="bg-surface2/50 border border-border rounded-2xl p-4 sm:p-6 flex flex-col sm:flex-row sm:items-center gap-6">
                 <div className="flex-1">
                     <p className="text-sm text-secondary font-medium mb-3">Dein Promo-Code</p>
                     {affiliateCode ? (
                         <div className="flex items-center gap-3">
-                            <span className="text-2xl font-mono font-bold text-primary tracking-widest">
+                            <span className="min-w-0 break-all text-xl sm:text-2xl font-mono font-bold text-primary tracking-widest">
                                 {affiliateCode}
                             </span>
                             <button
@@ -148,9 +145,9 @@ export default function AffiliateDashboardPage() {
                         </p>
                         <p className="text-xs text-secondary/70 mt-1">
                             {profile.commissionType === "percentage"
-                                ? "Pro Conversion"
+                                ? profile.commissionOnRenewals ? "Auf jede Zahlung, auch Verlängerungen" : "Auf die erste Zahlung"
                                 : profile.commissionType === "fixed"
-                                ? "Fester Betrag"
+                                ? profile.commissionOnRenewals ? "Pro Zahlung, auch Verlängerungen" : "Pro Conversion"
                                 : "Pauschale"}
                         </p>
                     </div>
@@ -158,11 +155,11 @@ export default function AffiliateDashboardPage() {
             </section>
 
             {/* Stats Grid */}
-            {!isFlat && (
-                <section className="grid grid-cols-2 lg:grid-cols-3 gap-4">
+            {showStats && (
+                <section className="grid grid-cols-1 min-[420px]:grid-cols-2 xl:grid-cols-3 gap-4">
                     <StatCard
                         label="Verdient"
-                        value={stats && stats.earned !== null ? `$${stats.earned.toLocaleString("de-DE", { minimumFractionDigits: 2 })}` : "—"}
+                        value={stats && stats.earned !== null ? formatUsd(stats.earned) : "—"}
                         icon={DollarSign}
                         color="bg-green-500/10 text-green-400"
                         sub="Gesamte Provisionen"
@@ -209,6 +206,15 @@ export default function AffiliateDashboardPage() {
                         color="bg-purple-500/10 text-purple-400"
                         sub="Zahlende Kunden"
                     />
+                    {(profile?.commissionOnRenewals || stats?.hasRenewals) && (
+                        <StatCard
+                            label="Verlängerungen"
+                            value={stats ? stats.renewals.toString() : "—"}
+                            icon={Repeat}
+                            color="bg-emerald-500/10 text-emerald-400"
+                            sub="Mit Provision im Zeitraum"
+                        />
+                    )}
                 </section>
             )}
         </div>

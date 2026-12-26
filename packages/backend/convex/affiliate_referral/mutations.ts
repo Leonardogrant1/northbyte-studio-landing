@@ -1,4 +1,5 @@
-import { mutation } from "../_generated/server";
+import { mutation, MutationCtx } from "../_generated/server";
+import { Doc } from "../_generated/dataModel";
 import { v } from "convex/values";
 import { serverArgs, requireServer } from "../lib/auth";
 
@@ -9,6 +10,7 @@ const eventType = v.union(
   v.literal("CANCELLATION"),
   v.literal("UNCANCELLATION"),
   v.literal("REFUND"),
+  v.literal("REFUND_REVERSED"),
   v.literal("EXPIRATION"),
 );
 
@@ -117,15 +119,143 @@ export const handleUpdate = mutation({
   },
 });
 
+// Aktueller Provisionssatz, wird an der Zahlung festgehalten.
+async function currentCommission(ctx: MutationCtx, referral: Doc<"affiliate_referral">) {
+  const profile = await ctx.db.get(referral.affiliateId);
+  if (!profile) return {};
+  return { commissionType: profile.commissionType, commissionAmount: profile.commissionAmount };
+}
+
+// Speichert eine Verlängerung. Idempotent über die Transaktions-ID (RevenueCat kann doppelt zustellen).
+async function recordRenewal(
+  ctx: MutationCtx,
+  referral: Doc<"affiliate_referral">,
+  event: {
+    transactionId?: string;
+    price?: number;
+    productId?: string;
+    takehomePercentage?: number;
+    environment?: "PRODUCTION" | "SANDBOX";
+  },
+  now: number,
+) {
+  // Ohne erste Zahlung keine Verlängerung; 0 $ sind z.B. geschenkte Zeiträume
+  if (referral.convertedAt === undefined || !event.price || event.price <= 0) return null;
+
+  const { transactionId } = event;
+  if (!transactionId) {
+    console.warn(`[affiliate] Verlängerung ohne transaction_id ignoriert (Referral ${referral._id})`);
+    return null;
+  }
+  if (transactionId === referral.subscriptionId) return null; // ist die erste Zahlung
+
+  const existing = await ctx.db
+    .query("affiliate_renewal")
+    .withIndex("by_transaction", (q) => q.eq("transactionId", transactionId))
+    .first();
+  if (existing) return null;
+
+  const profile = await ctx.db.get(referral.affiliateId);
+  if (!profile) return null;
+
+  await ctx.db.insert("affiliate_renewal", {
+    referralId: referral._id,
+    affiliateId: referral.affiliateId,
+    appId: referral.appId,
+    transactionId,
+    commissionable: profile.commissionOnRenewals === true && profile.commissionType !== "flat",
+    commissionType: profile.commissionType,
+    commissionAmount: profile.commissionAmount,
+    productId: event.productId,
+    price: event.price,
+    takehomePercentage: event.takehomePercentage,
+    environment: event.environment,
+    createdAt: now,
+  });
+  return referral._id;
+}
+
+// Erneuter Kauf eines bereits konvertierten Users (Abo abgelaufen, später neu abgeschlossen) zählt
+// wie eine Verlängerung. hasConverted setzt nur dieser Webhook: Wurde die Conversion über
+// handleUpdate gemeldet, könnte es dieselbe erste Zahlung sein und würde doppelt zählen.
+async function recordRepurchase(
+  ctx: MutationCtx,
+  referral: Doc<"affiliate_referral">,
+  event: Parameters<typeof recordRenewal>[2],
+  now: number,
+) {
+  if (referral.hasConverted === undefined) return null;
+  return await recordRenewal(ctx, referral, event, now);
+}
+
+// Welche Zahlung wurde erstattet? RevenueCat meldet nur Erstattungen des letzten Abo-Zeitraums.
+async function findRefundedPayment(
+  ctx: MutationCtx,
+  referral: Doc<"affiliate_referral">,
+  transactionId: string | undefined,
+): Promise<Doc<"affiliate_renewal"> | "first_payment" | null> {
+  if (transactionId !== undefined && transactionId === referral.subscriptionId) return "first_payment";
+
+  const renewals = await ctx.db
+    .query("affiliate_renewal")
+    .withIndex("by_referral", (q) => q.eq("referralId", referral._id))
+    .collect();
+
+  const exact = renewals.find((r) => r.transactionId === transactionId);
+  if (exact) return exact.refundedAt === undefined ? exact : null; // idempotent
+
+  if (transactionId === undefined || referral.subscriptionId === undefined) {
+    const latest = renewals.sort((a, b) => b.createdAt - a.createdAt)[0];
+    if (!latest) return "first_payment";
+    return latest.refundedAt === undefined ? latest : null;
+  }
+
+  // Unbekannte Transaktion, z.B. eine Verlängerung aus der Zeit vor dieser Tabelle: nichts abziehen
+  console.warn(`[affiliate] Erstattung für unbekannte Transaktion ignoriert (Referral ${referral._id})`);
+  return null;
+}
+
+// Gegenstück zu findRefundedPayment: Welche erstattete Zahlung gilt wieder?
+async function findReversedPayment(
+  ctx: MutationCtx,
+  referral: Doc<"affiliate_referral">,
+  transactionId: string | undefined,
+): Promise<Doc<"affiliate_renewal"> | "first_payment" | null> {
+  const firstRefunded = referral.convertedAt !== undefined && referral.refundedAt !== undefined;
+  const refundedRenewals = (
+    await ctx.db
+      .query("affiliate_renewal")
+      .withIndex("by_referral", (q) => q.eq("referralId", referral._id))
+      .collect()
+  ).filter((r) => r.refundedAt !== undefined);
+
+  // Ohne ID auf einer der beiden Seiten: die zuletzt erstattete Zahlung
+  if (transactionId === undefined || (referral.subscriptionId === undefined && refundedRenewals.length === 0)) {
+    const latest = refundedRenewals.sort((a, b) => b.refundedAt! - a.refundedAt!)[0];
+    if (latest && (!firstRefunded || latest.refundedAt! >= referral.refundedAt!)) return latest;
+    return firstRefunded ? "first_payment" : null;
+  }
+
+  if (transactionId === referral.subscriptionId) return firstRefunded ? "first_payment" : null;
+  const exact = refundedRenewals.find((r) => r.transactionId === transactionId);
+  if (exact) return exact;
+
+  console.warn(`[affiliate] Zurückgenommene Erstattung ohne passende Zahlung ignoriert (Referral ${referral._id})`);
+  return null;
+}
+
 // Called from /api/affiliate/revenue-cat (RevenueCat webhook).
 // Resolves app by RC app_id (App Store or Play Store), finds the affiliate referral
 // by revenueCatUserId, and updates status. Idempotent.
 //
-// Commission is earned only on the first real payment:
+// Commission is earned on the first real payment:
 //   - INITIAL_PURCHASE + periodType "NORMAL"  → direct purchase
 //   - RESUBSCRIBE                              → user re-subscribed after cancellation/expiry
 //   - RENEWAL + isTrialConversion true         → trial converted to paid (first real charge)
-// RENEWAL without isTrialConversion is ignored (no commission on subsequent renewals).
+// Every later RENEWAL is stored in affiliate_renewal; it earns commission only if the
+// affiliate has commissionOnRenewals enabled at that moment.
+// REFUND is derived in the API route (RevenueCat sends CANCELLATION with a negative price).
+// REFUND_REVERSED (App Store only) restores the commission of the refunded payment.
 export const handleRevenueCatEvent = mutation({
   args: { ...serverArgs,
     rcAppId: v.string(),
@@ -204,10 +334,11 @@ export const handleRevenueCatEvent = mutation({
         environment: args.environment,
       });
     } else if (args.event === "INITIAL_PURCHASE" || args.event === "RESUBSCRIBE") {
-      if (referral.convertedAt !== undefined) return null; // idempotent
+      if (referral.convertedAt !== undefined) return await recordRepurchase(ctx, referral, args, now);
       await ctx.db.patch(referral._id, {
         status: "converted",
         hasConverted: true,
+        ...(await currentCommission(ctx, referral)),
         convertedAt: now,
         productId: args.productId,
         subscriptionId: args.transactionId, // RC transaction_id stored as subscriptionId per schema field name
@@ -220,12 +351,13 @@ export const handleRevenueCatEvent = mutation({
         environment: args.environment,
       });
     } else if (args.event === "RENEWAL") {
-      // Only handle the first real payment after a trial — ignore all other renewals
-      if (!args.isTrialConversion) return null;
-      if (referral.convertedAt !== undefined) return null; // idempotent
+      if (!args.isTrialConversion) return await recordRenewal(ctx, referral, args, now);
+      // First real payment after a trial
+      if (referral.convertedAt !== undefined) return await recordRepurchase(ctx, referral, args, now);
       await ctx.db.patch(referral._id, {
         status: "converted",
         hasConverted: true,
+        ...(await currentCommission(ctx, referral)),
         convertedAt: now,
         productId: args.productId,
         subscriptionId: args.transactionId, // RC transaction_id stored as subscriptionId per schema field name
@@ -254,11 +386,29 @@ export const handleRevenueCatEvent = mutation({
         cancelledAt: undefined, // clear so a future CANCELLATION is not a no-op
       });
     } else if (args.event === "REFUND") {
+      const target = await findRefundedPayment(ctx, referral, args.transactionId);
+      if (target === null) return null;
+      if (target !== "first_payment") {
+        await ctx.db.patch(target._id, { refundedAt: now });
+        return referral._id;
+      }
       if (referral.refundedAt !== undefined) return null; // idempotent
       await ctx.db.patch(referral._id, {
         status: "refunded",
         hasConverted: false, // payment reversed — affiliate not owed commission
         refundedAt: now,
+      });
+    } else if (args.event === "REFUND_REVERSED") {
+      const target = await findReversedPayment(ctx, referral, args.transactionId);
+      if (target === null) return null;
+      if (target !== "first_payment") {
+        await ctx.db.patch(target._id, { refundedAt: undefined });
+        return referral._id;
+      }
+      await ctx.db.patch(referral._id, {
+        status: referral.cancelledAt !== undefined ? "cancelled" : "converted",
+        hasConverted: true,
+        refundedAt: undefined,
       });
     } else if (args.event === "EXPIRATION") {
       // Trial lief ohne Zahlung aus (z.B. Billing-Fehler ohne aktive Kündigung) —

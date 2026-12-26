@@ -3,9 +3,17 @@
 import { useCurrentUser } from "@/hooks/useCurrentUser";
 import { useClerk, useUser } from "@clerk/nextjs";
 import { useRouter } from "next/navigation";
-import { LogOut } from "lucide-react";
+import Image from "next/image";
+import Link from "next/link";
+import { LogOut, Menu, X } from "lucide-react";
 
-export function AdminHeader() {
+interface AdminHeaderProps {
+    menuOpen?: boolean;
+    /** Ohne Handler (Seiten ohne Navigation) entfällt der Menü-Button */
+    onToggleMenu?: () => void;
+}
+
+export function AdminHeader({ menuOpen, onToggleMenu }: AdminHeaderProps) {
     const currentUser = useCurrentUser();
     const { user: clerkUser } = useUser();
     const { signOut } = useClerk();
@@ -19,27 +27,33 @@ export function AdminHeader() {
     };
 
     return (
-        <div className="flex items-center justify-between">
-            <div>
-                <h1 className="text-2xl font-bold">Admin Dashboard</h1>
-                <p className="text-secondary text-sm">NorthByte Studio</p>
-            </div>
+        <header className="sticky top-0 z-40 flex h-16 items-center gap-2 border-b-[3px] border-[#0d8dfd] bg-[#052a63] px-4 sm:px-8 lg:px-6">
+            {onToggleMenu && <button
+                onClick={onToggleMenu}
+                aria-label={menuOpen ? "Menü schließen" : "Menü öffnen"}
+                aria-expanded={menuOpen}
+                aria-controls="admin-nav"
+                className="-ml-2.5 rounded-xl p-2.5 text-white transition-colors hover:bg-white/10 lg:hidden"
+            >
+                {menuOpen ? <X size={22} /> : <Menu size={22} />}
+            </button>}
+            <Link href="/admin" className="transition-opacity hover:opacity-80">
+                <Image src="/logo.svg" alt="NorthByte Studio Admin" width={180} height={60} priority className="h-8 w-auto" />
+            </Link>
             {email && (
-                <div className="flex items-center gap-3">
-                    <div className="flex items-center gap-3 px-6 py-3 bg-surface2/50 backdrop-blur-xl border border-border rounded-2xl">
-                        <div className="w-2 h-2 bg-accent rounded-full animate-pulse" />
-                        <span className="text-sm text-secondary">{email}</span>
-                    </div>
+                <div className="ml-auto flex min-w-0 items-center gap-2">
+                    <span className="hidden truncate text-sm text-white/85 sm:block">{email}</span>
                     <button
                         onClick={handleLogout}
-                        className="flex items-center gap-2 px-4 py-3 bg-surface2/50 backdrop-blur-xl border border-border rounded-2xl text-secondary hover:text-red-400 hover:border-red-400/30 transition-all"
+                        className="flex items-center gap-2 rounded-xl p-2.5 text-white transition-colors hover:bg-white/10 sm:px-3"
                         title="Abmelden"
+                        aria-label="Abmelden"
                     >
                         <LogOut size={18} />
-                        <span className="text-sm font-medium">Logout</span>
+                        <span className="hidden text-sm font-semibold sm:inline">Logout</span>
                     </button>
                 </div>
             )}
-        </div>
+        </header>
     );
 }

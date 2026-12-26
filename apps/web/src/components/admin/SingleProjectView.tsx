@@ -8,7 +8,7 @@ import type { AnalyticsResult, RevenueType } from "@/app/api/analytics/apps/[app
 import { MetricCard } from "./MetricCard";
 function MetricCardSkeleton() {
     return (
-        <div className="bg-surface2/50 backdrop-blur-xl border border-border rounded-3xl p-6 flex flex-col gap-3 min-w-0 animate-pulse">
+        <div className="bg-surface2/50 border border-border rounded-2xl p-4 sm:p-6 flex flex-col gap-3 min-w-0 animate-pulse">
             <div className="h-4 bg-surface rounded w-2/3" />
             <div className="h-8 bg-surface rounded w-1/2 mt-2" />
             <div className="h-3 bg-surface rounded w-3/4" />
@@ -66,7 +66,7 @@ export function SingleProjectView({ appId, from, to, currency }: SingleProjectVi
 
     if (loading) {
         return (
-            <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
+            <div className="grid grid-cols-1 min-[480px]:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-5 gap-4">
                 {Array.from({ length: 5 }).map((_, i) => <MetricCardSkeleton key={i} />)}
             </div>
         );
@@ -117,14 +117,14 @@ export function SingleProjectView({ appId, from, to, currency }: SingleProjectVi
                     </button>
                 ))}
             </div>
-        <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
+        <div className="grid grid-cols-1 min-[480px]:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-5 gap-4">
             <MetricCard
                 label="Total Revenue"
                 value={fmt(revenue.value)}
                 sparkline={revenue.sparkline}
                 badge={null}
                 subtitle={revenue.subtitle}
-                sparklineColor="#5EE7FF"
+                sparklineColor="#80dafe"
             />
             <MetricCard
                 label="LTV"
@@ -132,7 +132,7 @@ export function SingleProjectView({ appId, from, to, currency }: SingleProjectVi
                 sparkline={ltv.sparkline}
                 badge={ltv.badge}
                 subtitle={ltv.subtitle}
-                sparklineColor="#5EE7FF"
+                sparklineColor="#80dafe"
             />
             <MetricCard
                 label="RPI"

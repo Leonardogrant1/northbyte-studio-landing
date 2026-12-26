@@ -55,7 +55,7 @@ function ModalShell({ title, onClose, children }: { title: string; onClose: () =
             <motion.div
                 initial={{ scale: 0.95, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.95, opacity: 0 }}
                 transition={{ type: "spring", duration: 0.3 }}
-                className="bg-surface2/95 border border-border rounded-2xl w-full max-w-md shadow-2xl max-h-[90vh] overflow-y-auto"
+                className="bg-surface2/95 border border-border rounded-2xl w-full max-w-md shadow-2xl max-h-[90dvh] overflow-y-auto"
                 onClick={(e) => e.stopPropagation()}
             >
                 <div className="flex items-center justify-between p-5 border-b border-border">
@@ -469,24 +469,21 @@ function AccountCard({ account, creatorEmail, onEdit, onDelete }: { account: Soc
         : "text-neutral-200 bg-neutral-500/10 border border-neutral-400/20";
 
     return (
-        <div className="group relative overflow-hidden bg-surface2/40 hover:bg-surface2/70 border border-border hover:border-accent/30 rounded-2xl p-5 transition-all duration-300 hover:shadow-[0_8px_30px_rgb(0,0,0,0.4)] hover:shadow-accent/5 flex flex-col justify-between h-full min-h-[260px]">
-            {/* Hover aura light effect */}
-            <div className="absolute -top-12 -right-12 w-24 h-24 bg-accent/10 rounded-full blur-2xl opacity-0 group-hover:opacity-100 transition-opacity duration-500 pointer-events-none" />
-            
+        <div className="group relative overflow-hidden bg-surface2/40 hover:bg-surface2/70 border border-border hover:border-accent/30 rounded-2xl p-5 transition-all duration-300 flex flex-col justify-between h-full min-h-[260px]">
             <div className="space-y-4">
                 {/* Header */}
                 <div className="flex items-start justify-between gap-3">
-                    <div className="flex items-center gap-3">
+                    <div className="flex min-w-0 items-center gap-3">
                         {/* Profile Image with platform gradient ring */}
                         <div className={`p-[2px] rounded-full ${borderGradientClass} transition-transform duration-300 group-hover:scale-105 shrink-0 shadow-lg`}>
                             {account.profileImageUrl ? (
                                 <img 
                                     src={account.profileImageUrl} 
                                     alt={account.username} 
-                                    className="w-11 h-11 rounded-full object-cover border-2 border-[#0B1220] shrink-0" 
+                                    className="w-11 h-11 rounded-full object-cover border-2 border-background shrink-0" 
                                 />
                             ) : (
-                                <div className="w-11 h-11 rounded-full bg-[#0B1220] flex items-center justify-center shrink-0 border-2 border-transparent">
+                                <div className="w-11 h-11 rounded-full bg-background flex items-center justify-center shrink-0 border-2 border-transparent">
                                     <Users size={18} className="text-secondary" />
                                 </div>
                             )}
@@ -516,7 +513,7 @@ function AccountCard({ account, creatorEmail, onEdit, onDelete }: { account: Soc
 
                                 {/* AI Badge */}
                                 {account.isAI && (
-                                    <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-md bg-purple-500/10 text-purple-300 border border-purple-500/20 flex items-center gap-1 shadow-[0_0_8px_rgba(168,85,247,0.15)]">
+                                    <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-md bg-purple-500/10 text-purple-300 border border-purple-500/20 flex items-center gap-1">
                                         <Bot size={10} className="text-purple-400" /> AI
                                     </span>
                                 )}
@@ -538,10 +535,10 @@ function AccountCard({ account, creatorEmail, onEdit, onDelete }: { account: Soc
                     </div>
 
                     {/* Actions */}
-                    <div className="flex gap-0.5 bg-[#0B1220]/50 border border-border/40 rounded-xl p-0.5 shrink-0 opacity-80 group-hover:opacity-100 transition-opacity">
+                    <div className="flex gap-0.5 bg-background/50 border border-border/40 rounded-xl p-0.5 shrink-0 opacity-80 group-hover:opacity-100 transition-opacity">
                         <button 
                             onClick={onEdit} 
-                            className="p-2 rounded-lg text-secondary hover:text-accent hover:bg-[#0B1220]/80 border border-transparent hover:border-border transition-all duration-200"
+                            className="p-2 rounded-lg text-secondary hover:text-accent hover:bg-background/80 border border-transparent hover:border-border transition-all duration-200"
                             title="Account bearbeiten"
                         >
                             <Pencil size={13} />
@@ -567,7 +564,7 @@ function AccountCard({ account, creatorEmail, onEdit, onDelete }: { account: Soc
                 <div className="space-y-2 pt-1">
                     {/* Creator Assignment */}
                     {creatorEmail && (
-                        <div className="flex items-center justify-between text-xs py-2 px-3 bg-[#0B1220]/30 border border-border/40 rounded-xl hover:bg-[#0B1220]/50 transition-colors">
+                        <div className="flex items-center justify-between text-xs py-2 px-3 bg-background/30 border border-border/40 rounded-xl hover:bg-background/50 transition-colors">
                             <span className="text-secondary flex items-center gap-1.5 shrink-0">
                                 <Users size={12} className="text-accent/80" /> Assigned
                             </span>
@@ -579,7 +576,7 @@ function AccountCard({ account, creatorEmail, onEdit, onDelete }: { account: Soc
 
                     {/* Schedule / Timezone & Times */}
                     {(account.timezone || (account.postingTimes && account.postingTimes.length > 0)) && (
-                        <div className="py-2.5 px-3 bg-[#0B1220]/30 border border-border/40 rounded-xl hover:bg-[#0B1220]/50 transition-colors space-y-1.5">
+                        <div className="py-2.5 px-3 bg-background/30 border border-border/40 rounded-xl hover:bg-background/50 transition-colors space-y-1.5">
                             <div className="flex items-center justify-between text-[11px]">
                                 <span className="text-secondary flex items-center gap-1.5">
                                     <Clock size={12} className="text-accent/80" /> Schedule
@@ -609,7 +606,7 @@ function AccountCard({ account, creatorEmail, onEdit, onDelete }: { account: Soc
 
             {/* Stats Section */}
             {account.followers !== undefined && (
-                <div className="grid grid-cols-3 gap-1 bg-[#0B1220]/40 border border-border/40 rounded-xl p-2.5 text-center mt-4 group-hover:bg-[#0B1220]/60 transition-colors">
+                <div className="grid grid-cols-3 gap-1 bg-background/40 border border-border/40 rounded-xl p-2.5 text-center mt-4 group-hover:bg-background/60 transition-colors">
                     {[
                         { label: "Followers", value: account.followers },
                         { label: "Following", value: account.following },
@@ -653,9 +650,9 @@ export default function SocialAccountsPage() {
 
     return (
         <div className="space-y-6">
-            <div className="flex items-start justify-between">
+            <div className="flex flex-wrap items-start justify-between gap-4">
                 <div>
-                    <h1 className="text-3xl font-bold mb-1">Social Accounts</h1>
+                    <h1 className="text-2xl sm:text-3xl font-bold tracking-[-0.02em] mb-1">Social Accounts</h1>
                     <p className="text-secondary">Social-Media-Accounts verwalten und Creatorn zuweisen.</p>
                 </div>
                 <button onClick={() => setShowAdd(true)} className="flex items-center gap-2 px-4 py-2 bg-accent text-background text-sm font-semibold rounded-xl hover:opacity-90 transition-all">

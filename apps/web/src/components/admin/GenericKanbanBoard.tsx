@@ -5,7 +5,8 @@ import {
   DragEndEvent,
   DragOverlay,
   DragStartEvent,
-  PointerSensor,
+  MouseSensor,
+  TouchSensor,
   useSensor,
   useSensors,
   useDroppable,
@@ -17,9 +18,9 @@ import {
   verticalListSortingStrategy,
   useSortable,
 } from "@dnd-kit/sortable";
-import { CSS } from "@dnd-kit/utilities";
+import { CSS, getEventCoordinates } from "@dnd-kit/utilities";
 import React, { useEffect, useMemo, useState } from "react";
-import { Expand, X } from "lucide-react";
+import { ChevronUp, X } from "lucide-react";
 import { KanbanColumn } from "@/lib/kanban-config";
 
 // Base interface for kanban items
@@ -33,7 +34,8 @@ export interface KanbanItem {
 }
 
 interface GenericKanbanBoardProps<TItem extends KanbanItem> {
-  items: TItem[];
+  /** undefined, solange geladen wird */
+  items: TItem[] | undefined;
   columns: readonly KanbanColumn[];
   onStatusChange: (itemId: string, newStatus: string) => void;
   renderCardContent?: (item: TItem) => React.ReactNode;
@@ -51,13 +53,14 @@ function DefaultCardContent<TItem extends KanbanItem>({ item }: { item: TItem })
 
   return (
     <>
-      <h3 className="font-semibold text-primary mb-2">{item.title}</h3>
-      <p className="text-sm text-secondary line-clamp-2 mb-3">
-        {item.description}
-      </p>
-      <div className="flex items-center justify-between text-xs text-secondary">
-        <span>
-          {item.upvotes} {item.upvotes === 1 ? "Upvote" : "Upvotes"}
+      <h3 className="font-semibold leading-snug text-primary [overflow-wrap:anywhere]">{item.title}</h3>
+      {item.description && (
+        <p className="mt-1 line-clamp-2 text-sm text-secondary [overflow-wrap:anywhere]">{item.description}</p>
+      )}
+      <div className="mt-3 flex items-center gap-3 text-xs text-secondary">
+        <span className="flex items-center gap-1 font-semibold text-primary" title="Upvotes">
+          <ChevronUp size={14} className="text-accent" />
+          {item.upvotes}
         </span>
         {dateStr && <span>{dateStr}</span>}
       </div>
@@ -94,7 +97,7 @@ function ItemCard<TItem extends KanbanItem>({
   // For overlay, we render a "static" card without sortable behavior
   if (isOverlay) {
     return (
-      <div className="bg-surface2/90 backdrop-blur-xl border border-accent rounded-xl p-4 shadow-2xl">
+      <div className="rounded-xl border border-accent bg-surface2 p-4 shadow-2xl">
         {content}
       </div>
     );
@@ -106,19 +109,13 @@ function ItemCard<TItem extends KanbanItem>({
       style={style}
       {...attributes}
       {...listeners}
-      className="group relative bg-surface2/50 backdrop-blur-xl border border-border rounded-xl p-4 mb-3 cursor-grab active:cursor-grabbing hover:border-accent/50 transition-all"
+      // Nach einem Drag unterdrückt dnd-kit den Klick selbst
+      onClick={() => onExpand?.(item)}
+      onKeyDown={(e) => {
+        if (e.key === "Enter" && e.target === e.currentTarget) onExpand?.(item);
+      }}
+      className="cursor-pointer select-none rounded-xl border border-border bg-surface p-4 transition-colors hover:border-accent/60 focus-visible:border-accent focus-visible:outline-none"
     >
-      {onExpand && (
-        <button
-          // stopPropagation on pointerdown keeps the click from activating the dnd-kit drag sensor
-          onPointerDown={(e) => e.stopPropagation()}
-          onClick={() => onExpand(item)}
-          aria-label="Details öffnen"
-          className="absolute top-2 right-2 p-1.5 rounded-lg text-secondary bg-surface/80 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 hover:text-primary hover:bg-surface2 transition-all"
-        >
-          <Expand size={14} />
-        </button>
-      )}
       {content}
     </div>
   );
@@ -128,11 +125,13 @@ function KanbanDetailDialog<TItem extends KanbanItem>({
   item,
   columns,
   onClose,
+  onStatusChange,
   renderDetailContent,
 }: {
   item: TItem;
   columns: readonly KanbanColumn[];
   onClose: () => void;
+  onStatusChange: (itemId: string, newStatus: string) => void;
   renderDetailContent?: (item: TItem) => React.ReactNode;
 }) {
   useEffect(() => {
@@ -154,9 +153,9 @@ function KanbanDetailDialog<TItem extends KanbanItem>({
       />
 
       {/* Dialog */}
-      <div className="relative w-full max-w-2xl max-h-[90vh] overflow-y-auto bg-surface rounded-2xl border border-border shadow-2xl">
+      <div className="relative w-full max-w-2xl max-h-[90dvh] overflow-y-auto bg-surface rounded-2xl border border-border shadow-2xl">
         {/* Header */}
-        <div className="flex items-center justify-between gap-4 px-6 py-5 border-b border-border sticky top-0 bg-surface z-10">
+        <div className="flex items-center justify-between gap-4 px-4 sm:px-6 py-4 sm:py-5 border-b border-border sticky top-0 bg-surface z-10">
           <h2 className="text-lg font-bold text-primary">{item.title}</h2>
           <button
             onClick={onClose}
@@ -167,20 +166,28 @@ function KanbanDetailDialog<TItem extends KanbanItem>({
           </button>
         </div>
 
-        <div className="px-6 py-6 space-y-4">
-          {column && (
-            <span
-              className={`inline-flex items-center px-3 py-1 rounded-full border text-xs font-semibold ${column.color}`}
+        <div className="px-4 sm:px-6 py-6 space-y-4">
+          <label className="flex items-center gap-3 text-sm text-secondary">
+            <span aria-hidden className={`h-2.5 w-2.5 rounded-full ${column?.dot ?? "bg-secondary"}`} />
+            <span className="sr-only">Status</span>
+            <select
+              value={item.status}
+              onChange={(e) => onStatusChange(item._id, e.target.value)}
+              className="rounded-xl border border-border bg-surface2 px-3 py-2 text-sm font-semibold text-primary focus:border-accent focus:outline-none"
             >
-              {column.title}
-            </span>
-          )}
+              {columns.map((col) => (
+                <option key={col.id} value={col.id} className="bg-surface text-primary">
+                  {col.title}
+                </option>
+              ))}
+            </select>
+          </label>
 
           {renderDetailContent ? (
             renderDetailContent(item)
           ) : (
             <>
-              <p className="text-sm text-secondary whitespace-pre-wrap">
+              <p className="leading-relaxed text-primary whitespace-pre-wrap [overflow-wrap:anywhere]">
                 {item.description || "Keine Beschreibung vorhanden."}
               </p>
               <div className="flex justify-between items-center pt-4 text-xs text-secondary border-t border-border/50">
@@ -211,65 +218,82 @@ function KanbanDetailDialog<TItem extends KanbanItem>({
 function Column<TItem extends KanbanItem>({
   column,
   items,
+  visibleOnMobile,
   renderCardContent,
   onExpand,
 }: {
   column: KanbanColumn;
   items: TItem[];
+  visibleOnMobile: boolean;
   renderCardContent?: (item: TItem) => React.ReactNode;
   onExpand?: (item: TItem) => void;
 }) {
-  const itemsInColumn = useMemo(
-    () => items.filter((item) => item.status === column.id),
-    [items, column.id]
-  );
-
-  const { setNodeRef, isOver } = useDroppable({
-    id: column.id,
-  });
+  const { setNodeRef, isOver } = useDroppable({ id: column.id });
 
   return (
-    <div className="flex-1 min-w-[300px]">
-      <div className="mb-4">
-        <div
-          className={`inline-flex items-center gap-2 px-4 py-2 rounded-full border ${column.color}`}
-        >
-          <span className="text-sm font-semibold">{column.title}</span>
-          <span className="text-xs bg-background/50 px-2 py-0.5 rounded-full">
-            {itemsInColumn.length}
-          </span>
-        </div>
-      </div>
+    <section
+      ref={setNodeRef}
+      aria-label={column.title}
+      className={`min-w-0 rounded-2xl transition-colors md:block md:min-h-[240px] md:p-3 ${
+        visibleOnMobile ? "" : "hidden"
+      } ${isOver ? "bg-accent/10" : "md:bg-surface2/20"}`}
+    >
+      <h2 className="mb-3 hidden items-center gap-2 px-1 text-sm font-semibold md:flex">
+        <span aria-hidden className={`h-2.5 w-2.5 rounded-full ${column.dot}`} />
+        {column.title}
+        <span className="font-normal text-secondary">{items.length}</span>
+      </h2>
 
-      <div
-        ref={setNodeRef}
-        className={`space-y-3 min-h-[200px] p-2 rounded-lg transition-colors ${
-          isOver ? "bg-accent/10 border-2 border-dashed border-accent" : ""
-        }`}
-      >
-        <SortableContext
-          items={itemsInColumn.map((item) => item._id)}
-          strategy={verticalListSortingStrategy}
-        >
-          {itemsInColumn.map((item) => (
-            <ItemCard
-              key={item._id}
-              item={item}
-              renderCardContent={renderCardContent}
-              onExpand={onExpand}
-            />
+      <div className="space-y-2.5">
+        <SortableContext items={items.map((item) => item._id)} strategy={verticalListSortingStrategy}>
+          {items.map((item) => (
+            <ItemCard key={item._id} item={item} renderCardContent={renderCardContent} onExpand={onExpand} />
           ))}
         </SortableContext>
+        {items.length === 0 && <p className="px-1 py-6 text-sm text-secondary">Keine Einträge.</p>}
       </div>
-    </div>
+    </section>
+  );
+}
+
+const TAB_PREFIX = "tab:";
+
+/** Status-Reiter auf dem Handy; Karten lassen sich auch darauf ablegen. */
+function ColumnTab({
+  column,
+  count,
+  active,
+  onSelect,
+}: {
+  column: KanbanColumn;
+  count: number;
+  active: boolean;
+  onSelect: () => void;
+}) {
+  const { setNodeRef, isOver } = useDroppable({ id: TAB_PREFIX + column.id });
+
+  return (
+    <button
+      ref={setNodeRef}
+      onClick={onSelect}
+      aria-pressed={active}
+      className={`flex min-w-0 flex-1 items-center justify-center gap-1.5 rounded-lg px-1.5 py-2.5 text-[13px] font-semibold transition-colors ${
+        isOver ? "bg-accent/30 text-primary" : active ? "bg-surface2 text-primary" : "text-secondary"
+      }`}
+    >
+      <span aria-hidden className={`h-2 w-2 shrink-0 rounded-full ${column.dot}`} />
+      <span className="truncate">{column.title}</span>
+      <span className="font-normal text-secondary">{count}</span>
+    </button>
   );
 }
 
 // Custom modifier to snap the dragged element to cursor position
 const snapToCursor: Modifier = ({ activatorEvent, draggingNodeRect, transform }) => {
-  if (activatorEvent instanceof PointerEvent && draggingNodeRect) {
-    const offsetX = activatorEvent.clientX - draggingNodeRect.left - draggingNodeRect.width / 2;
-    const offsetY = activatorEvent.clientY - draggingNodeRect.top - draggingNodeRect.height / 2;
+  const start = activatorEvent && getEventCoordinates(activatorEvent);
+  if (start && draggingNodeRect) {
+    const offsetX = start.x - draggingNodeRect.left - draggingNodeRect.width / 2;
+    const offsetY = start.y - draggingNodeRect.top - draggingNodeRect.height / 2;
 
     return {
       ...transform,
@@ -281,12 +305,14 @@ const snapToCursor: Modifier = ({ activatorEvent, draggingNodeRect, transform })
 };
 
 export function GenericKanbanBoard<TItem extends KanbanItem>({
-  items,
+  items: loadedItems,
   columns,
   onStatusChange,
   renderCardContent,
   renderDetailContent,
 }: GenericKanbanBoardProps<TItem>) {
+  const items = useMemo(() => loadedItems ?? [], [loadedItems]);
+  const [selectedColumn, setSelectedColumn] = useState<string | null>(null);
   const [activeId, setActiveId] = useState<string | null>(null);
   const [detailItemId, setDetailItemId] = useState<string | null>(null);
 
@@ -296,9 +322,9 @@ export function GenericKanbanBoard<TItem extends KanbanItem>({
     : null;
 
   const sensors = useSensors(
-    useSensor(PointerSensor, {
-      activationConstraint: { distance: 8 },
-    })
+    useSensor(MouseSensor, { activationConstraint: { distance: 8 } }),
+    // Auf Touch erst nach kurzem Halten ziehen, damit Wischen weiter scrollt
+    useSensor(TouchSensor, { activationConstraint: { delay: 250, tolerance: 8 } })
   );
 
   const handleDragStart = (event: DragStartEvent) => {
@@ -313,13 +339,13 @@ export function GenericKanbanBoard<TItem extends KanbanItem>({
     if (!over) return;
 
     const itemId = active.id as string;
-    const overId = over.id;
+    const overId = String(over.id).replace(TAB_PREFIX, "");
 
     // Dropped on a column (status)
     if (columns.some((col) => col.id === overId)) {
       const item = items.find((i) => i._id === itemId);
       if (item && item.status !== overId) {
-        onStatusChange(itemId, overId as string);
+        onStatusChange(itemId, overId);
       }
       return;
     }
@@ -336,6 +362,15 @@ export function GenericKanbanBoard<TItem extends KanbanItem>({
 
   const activeItem = activeId ? items.find((item) => item._id === activeId) : null;
 
+  if (loadedItems === undefined) {
+    return <p className="text-sm text-secondary">Wird geladen…</p>;
+  }
+
+  const itemsIn = (columnId: string) => items.filter((item) => item.status === columnId);
+  // Auf dem Handy ohne Auswahl den ersten Status mit Einträgen zeigen
+  const mobileColumn =
+    selectedColumn ?? (columns.find((col) => itemsIn(col.id).length > 0) ?? columns[0])?.id;
+
   return (
     <DndContext
       sensors={sensors}
@@ -343,12 +378,25 @@ export function GenericKanbanBoard<TItem extends KanbanItem>({
       onDragStart={handleDragStart}
       onDragEnd={handleDragEnd}
     >
-      <div className="flex gap-6 overflow-x-auto pb-4">
+      <div className="mb-4 flex gap-1 rounded-xl border border-border p-1 md:hidden">
+        {columns.map((column) => (
+          <ColumnTab
+            key={column.id}
+            column={column}
+            count={itemsIn(column.id).length}
+            active={mobileColumn === column.id}
+            onSelect={() => setSelectedColumn(column.id)}
+          />
+        ))}
+      </div>
+
+      <div className="md:grid md:auto-cols-fr md:grid-flow-col md:gap-4">
         {columns.map((column) => (
           <Column
             key={column.id}
             column={column}
-            items={items}
+            items={itemsIn(column.id)}
+            visibleOnMobile={mobileColumn === column.id}
             renderCardContent={renderCardContent}
             onExpand={(item) => setDetailItemId(item._id)}
           />
@@ -366,6 +414,7 @@ export function GenericKanbanBoard<TItem extends KanbanItem>({
           item={detailItem}
           columns={columns}
           onClose={() => setDetailItemId(null)}
+          onStatusChange={onStatusChange}
           renderDetailContent={renderDetailContent}
         />
       )}

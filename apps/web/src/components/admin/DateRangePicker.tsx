@@ -11,6 +11,8 @@ export interface DateRangePickerProps {
     from: string   // YYYY-MM-DD
     to: string     // YYYY-MM-DD
     onChange: (from: string, to: string) => void
+    /** Auf dem Handy volle Breite */
+    stretch?: boolean
 }
 
 // ─── Date utilities ───────────────────────────────────────────────────────────
@@ -127,7 +129,7 @@ function buildPresets() {
 
 // ─── Component ────────────────────────────────────────────────────────────────
 
-export function DateRangePicker({ from, to, onChange }: DateRangePickerProps) {
+export function DateRangePicker({ from, to, onChange, stretch = false }: DateRangePickerProps) {
     const [open, setOpen] = useState(false)
     const [tab, setTab] = useState<Tab>("presets")
 
@@ -228,9 +230,9 @@ export function DateRangePicker({ from, to, onChange }: DateRangePickerProps) {
     )
 
     return (
-        <div ref={containerRef} className="relative inline-flex items-center">
+        <div ref={containerRef} className={`relative inline-flex items-center ${stretch ? "max-sm:w-full" : ""}`}>
             {/* ── Trigger ── */}
-            <div className="flex items-center bg-accent rounded-full text-white text-sm font-medium select-none overflow-hidden">
+            <div className={`flex items-center bg-accent rounded-full text-background text-sm font-medium select-none overflow-hidden ${stretch ? "max-sm:w-full max-sm:rounded-xl max-sm:py-1.5" : ""}`}>
                 <button
                     onClick={shiftPrev}
                     className="px-2.5 py-1.5 hover:bg-white/15 transition-colors"
@@ -240,7 +242,7 @@ export function DateRangePicker({ from, to, onChange }: DateRangePickerProps) {
                 </button>
                 <button
                     onClick={() => setOpen(o => !o)}
-                    className="px-1.5 py-1.5 whitespace-nowrap"
+                    className="flex-1 px-1.5 py-1.5 whitespace-nowrap"
                 >
                     {displayDate(from)} – {displayDate(to)}
                 </button>
@@ -255,7 +257,7 @@ export function DateRangePicker({ from, to, onChange }: DateRangePickerProps) {
 
             {/* ── Popover ── */}
             {open && (
-                <div className="absolute top-full right-0 mt-2 z-50 bg-surface2 border border-border rounded-2xl shadow-2xl overflow-hidden w-72">
+                <div className="fixed inset-x-4 bottom-4 z-50 bg-surface2 border border-border rounded-2xl shadow-2xl overflow-hidden sm:absolute sm:inset-x-auto sm:bottom-auto sm:right-0 sm:top-full sm:mt-2 sm:w-72">
 
                     {/* Tab bar */}
                     <div className="flex border-b border-border">
@@ -290,10 +292,10 @@ export function DateRangePicker({ from, to, onChange }: DateRangePickerProps) {
                                             key={p.label}
                                             onClick={() => select(p.from, p.to)}
                                             className={`w-full flex justify-between items-center px-2.5 py-2 rounded-xl text-sm transition-colors
-                                                ${active ? "bg-accent text-white" : "hover:bg-white/5 text-primary"}`}
+                                                ${active ? "bg-accent text-background" : "hover:bg-white/5 text-primary"}`}
                                         >
                                             <span className="font-medium text-left">{p.label}</span>
-                                            <span className={`text-[11px] ml-3 shrink-0 ${active ? "text-white/70" : "text-secondary"}`}>
+                                            <span className={`text-[11px] ml-3 shrink-0 ${active ? "text-background/75" : "text-secondary"}`}>
                                                 {displayDate(p.from)} – {displayDate(p.to)}
                                             </span>
                                         </button>
@@ -316,7 +318,7 @@ export function DateRangePicker({ from, to, onChange }: DateRangePickerProps) {
                                                     key={cell.iso}
                                                     onClick={() => select(cell.iso, cell.iso)}
                                                     className={`h-8 flex items-center justify-center text-xs rounded-full transition-colors
-                                                        ${sel ? "bg-accent text-white font-semibold" :
+                                                        ${sel ? "bg-accent text-background font-semibold" :
                                                           cell.inCurrentMonth ? "text-primary hover:bg-white/5" :
                                                           "text-secondary/30"}`}
                                                 >
@@ -393,7 +395,7 @@ export function DateRangePicker({ from, to, onChange }: DateRangePickerProps) {
                                                 key={mi}
                                                 onClick={() => select(mFrom, mTo)}
                                                 className={`flex flex-col items-center px-2 py-2.5 rounded-xl transition-colors
-                                                    ${sel ? "bg-accent text-white" : "hover:bg-white/5 text-primary"}`}
+                                                    ${sel ? "bg-accent text-background" : "hover:bg-white/5 text-primary"}`}
                                             >
                                                 <span className="text-xs font-medium mb-1.5">{mn}</span>
                                                 {/* Decorative dot grid (like ASC) */}
@@ -401,7 +403,7 @@ export function DateRangePicker({ from, to, onChange }: DateRangePickerProps) {
                                                     {Array.from({ length: 35 }).map((_, i) => (
                                                         <div
                                                             key={i}
-                                                            className={`w-[2px] h-[2px] rounded-full ${sel ? "bg-white/50" : "bg-secondary/25"}`}
+                                                            className={`w-[2px] h-[2px] rounded-full ${sel ? "bg-background/50" : "bg-secondary/25"}`}
                                                         />
                                                     ))}
                                                 </div>
@@ -470,7 +472,7 @@ export function DateRangePicker({ from, to, onChange }: DateRangePickerProps) {
                                                         onMouseLeave={() => picking === "end" && setHovered(null)}
                                                         className={`h-8 w-8 flex items-center justify-center text-xs rounded-full transition-colors
                                                             ${isStart || isEnd
-                                                                ? "bg-accent text-white font-semibold"
+                                                                ? "bg-accent text-background font-semibold"
                                                                 : inRange
                                                                 ? "text-primary"
                                                                 : cell.inCurrentMonth
@@ -495,7 +497,7 @@ export function DateRangePicker({ from, to, onChange }: DateRangePickerProps) {
                                     <button
                                         onClick={() => { if (rFrom && rTo) { onChange(rFrom, rTo); setOpen(false) } }}
                                         disabled={!rFrom || !rTo}
-                                        className="flex-1 py-1.5 text-xs bg-accent text-white rounded-lg disabled:opacity-40 hover:bg-accent/90 transition-colors font-medium"
+                                        className="flex-1 py-1.5 text-xs bg-accent text-background rounded-lg disabled:opacity-40 hover:bg-accent/90 transition-colors font-medium"
                                     >
                                         Apply
                                     </button>

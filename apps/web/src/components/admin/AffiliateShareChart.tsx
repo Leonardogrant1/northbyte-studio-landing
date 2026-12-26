@@ -32,7 +32,7 @@ const METRICS: { key: Metric; label: string }[] = [
 // Validated against the dark card surface (CVD + contrast checks); order is
 // the safety mechanism — don't reshuffle.
 const SLICE_COLORS = ["#0D9FBE", "#D55181", "#C98500", "#5B8DF2", "#D95926"];
-const OTHER_COLOR = "#55657D";
+const OTHER_COLOR = "#8496B5";
 const MAX_SLICES = 5;
 
 const CX = 100;
@@ -116,7 +116,7 @@ export function AffiliateShareChart({ rows }: { rows: AffiliateShareRow[] }) {
     const metricLabel = METRICS.find((m) => m.key === metric)!.label;
 
     return (
-        <div className="bg-surface2/50 border border-border rounded-3xl p-6">
+        <div className="bg-surface2/50 border border-border rounded-2xl p-4 sm:p-6">
             <div className="flex items-center justify-between gap-4 flex-wrap mb-5">
                 <div>
                     <h2 className="text-sm font-semibold text-primary">Anteil pro Affiliate</h2>
@@ -146,7 +146,7 @@ export function AffiliateShareChart({ rows }: { rows: AffiliateShareRow[] }) {
                     Keine Daten im gewählten Zeitraum.
                 </p>
             ) : (
-                <div className="flex items-center gap-8 flex-wrap">
+                <div className="flex items-center justify-center gap-8 flex-wrap">
                     <div
                         className="relative shrink-0"
                         onMouseMove={(e) => {
@@ -209,7 +209,7 @@ export function AffiliateShareChart({ rows }: { rows: AffiliateShareRow[] }) {
                         )}
                     </div>
 
-                    <ul className="flex-1 min-w-56 space-y-1">
+                    <ul className="flex-1 min-w-0 basis-56 space-y-1">
                         {arcs.map((arc) => (
                             <li
                                 key={arc.key}

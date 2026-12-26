@@ -39,13 +39,13 @@ function AnalyticsContent() {
     };
 
     return (
-        <div className="flex-1 overflow-auto">
+        <div>
             <div className="mb-8">
-                <h1 className="text-3xl font-bold mb-2">Analytics</h1>
+                <h1 className="text-2xl sm:text-3xl font-bold tracking-[-0.02em] mb-2">Analytics</h1>
                 <p className="text-secondary">Übersicht und Statistiken</p>
             </div>
 
-            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-8">
+            <div className="flex flex-col xl:flex-row xl:items-center xl:justify-between gap-4 mb-8">
                 {apps && apps.length > 0 && (
                     <div className="flex gap-2 flex-wrap">
                         <button
@@ -72,7 +72,7 @@ function AnalyticsContent() {
                     </div>
                 )}
 
-                <div className="flex items-center gap-3 flex-wrap">
+                <div className="flex shrink-0 items-center gap-3 flex-wrap">
                     <select
                         value={currency}
                         onChange={(e) => router.push(buildUrl({ currency: e.target.value }))}
