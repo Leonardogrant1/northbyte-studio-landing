@@ -17,7 +17,8 @@
       "env": {
         "EXPO_PUBLIC_CONVEX_URL": "https://quick-barracuda-609.convex.cloud",
         "EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY": "pk_live_Y2xlcmsubm9ydGhieXRlLnN0dWRpbyQ",
-        "EXPO_PUBLIC_WEB_URL": "https://www.northbyte.studio"
+        "EXPO_PUBLIC_WEB_URL": "https://www.northbyte.studio",
+        "EAS_BUILD_DISABLE_MAVEN_CACHE": "1"
       }
     }
   },
