@@ -1,5 +1,6 @@
 packages:
   - "cloud-run/*"
   - "apps/*"
+  - "!apps/mobile" # Expo-App mit eigenem package-lock.json (npm), damit sie den Vercel-Build nicht beeinflusst
   - "packages/*"
   - "services/*"

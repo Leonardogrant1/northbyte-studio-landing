@@ -1,0 +1,63 @@
+{
+  "expo": {
+    "name": "NorthByte Studio",
+    "slug": "northbyte-studio",
+    "version": "1.0.0",
+    "scheme": "northbyte",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "dark",
+    "backgroundColor": "#021230",
+    "ios": {
+      "bundleIdentifier": "studio.northbyte.app",
+      "supportsTablet": false,
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false
+      },
+      "appleTeamId": "KJQ52F94YM"
+    },
+    "android": {
+      "package": "studio.northbyte.app",
+      "adaptiveIcon": {
+        "backgroundColor": "#021230",
+        "foregroundImage": "./assets/android-foreground.png",
+        "monochromeImage": "./assets/android-monochrome.png"
+      }
+    },
+    "plugins": [
+      "expo-router",
+      "expo-secure-store",
+      "expo-font",
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#021230",
+          "image": "./assets/splash.png",
+          "imageWidth": 160
+        }
+      ],
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/notification.png",
+          "color": "#80DAFE",
+          "defaultChannel": "default"
+        }
+      ]
+    ],
+    "experiments": {
+      "typedRoutes": true
+    },
+    "extra": {
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "69571913-fdcc-4fbb-9be2-fdd09c15c009"
+      }
+    },
+    "owner": "leonardogrant1"
+  }
+}

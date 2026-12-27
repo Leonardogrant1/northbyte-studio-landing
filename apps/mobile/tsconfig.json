@@ -1,0 +1,11 @@
+{
+  "extends": "expo/tsconfig.base",
+  "compilerOptions": {
+    "strict": true,
+    "paths": {
+      "@/*": ["./src/*"],
+      "@backend/*": ["../../packages/backend/convex/_generated/*"]
+    }
+  },
+  "include": ["src", ".expo/types/**/*.ts", "expo-env.d.ts"]
+}

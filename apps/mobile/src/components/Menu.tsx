@@ -1,0 +1,77 @@
+import type { ComponentProps } from "react";
+import { Image, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import Ionicons from "@expo/vector-icons/Ionicons";
+import { usePathname, useRouter } from "expo-router";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { Txt } from "./ui";
+import { useSession, type CurrentUser } from "@/lib/session";
+import { colors, fonts } from "@/lib/theme";
+import { useTeamInbox } from "@/lib/useTeamInbox";
+
+type Path = "/" | "/affiliates" | "/tickets" | "/bugs" | "/features" | "/settings";
+type Role = CurrentUser["type"];
+
+const ITEMS: { path: Path; label: string; icon: ComponentProps<typeof Ionicons>["name"]; roles?: Role[] }[] = [
+  { path: "/", label: "Übersicht", icon: "home" },
+  { path: "/affiliates", label: "Affiliates", icon: "stats-chart", roles: ["admin"] },
+  { path: "/tickets", label: "Tickets", icon: "chatbubbles", roles: ["admin", "support"] },
+  { path: "/bugs", label: "Bugs", icon: "bug", roles: ["admin"] },
+  { path: "/features", label: "Features", icon: "bulb", roles: ["admin"] },
+  { path: "/settings", label: "Einstellungen", icon: "settings" },
+];
+
+/** Inhalt des seitlichen Menüs, je nach Rolle. */
+export function Menu({ onClose }: { onClose: () => void }) {
+  const { user } = useSession();
+  const router = useRouter();
+  const pathname = usePathname();
+  const insets = useSafeAreaInsets();
+  const inbox = useTeamInbox(null);
+  const badges: Partial<Record<Path, number>> = {
+    "/tickets": inbox.tickets?.length,
+    "/bugs": inbox.bugs?.length,
+  };
+
+  return (
+    <View style={[styles.menu, { paddingTop: insets.top + 16, paddingBottom: insets.bottom + 16 }]}>
+      <Image source={require("../../assets/logo.png")} style={styles.logo} alt="NorthByte Studio" />
+      <ScrollView contentContainerStyle={{ gap: 4 }}>
+        {ITEMS.filter((item) => !item.roles || item.roles.includes(user.type)).map((item) => {
+          const active = pathname === item.path;
+          const badge = badges[item.path];
+          return (
+            <Pressable
+              key={item.path}
+              accessibilityRole="link"
+              accessibilityState={{ selected: active }}
+              accessibilityLabel={badge ? `${item.label}, ${badge} offen` : item.label}
+              onPress={() => {
+                onClose();
+                router.navigate(item.path);
+              }}
+              style={({ pressed }) => [styles.item, (active || pressed) && { backgroundColor: colors.surface2 }]}
+            >
+              <Ionicons name={item.icon} size={20} color={active ? colors.accent : colors.muted} />
+              <Txt style={{ flex: 1, fontFamily: fonts.semibold }} color={active ? colors.text : colors.secondary}>
+                {item.label}
+              </Txt>
+              {badge ? (
+                <View style={styles.badge}>
+                  <Txt variant="small" color={colors.background} style={{ fontFamily: fonts.bold }}>{badge}</Txt>
+                </View>
+              ) : null}
+            </Pressable>
+          );
+        })}
+      </ScrollView>
+      <Txt variant="small" color={colors.muted} numberOfLines={1} style={{ paddingHorizontal: 12 }}>{user.email}</Txt>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  menu: { flex: 1, paddingHorizontal: 12, gap: 20 },
+  logo: { width: 139, height: 44, marginLeft: 10 },
+  item: { flexDirection: "row", alignItems: "center", gap: 14, minHeight: 50, paddingHorizontal: 14, borderRadius: 14, borderCurve: "continuous" },
+  badge: { minWidth: 24, height: 24, borderRadius: 12, paddingHorizontal: 7, alignItems: "center", justifyContent: "center", backgroundColor: colors.accent },
+});
