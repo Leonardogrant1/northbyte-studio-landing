@@ -5,6 +5,7 @@ import { useSignIn } from "@clerk/expo";
 import { AuthScreen, Field, authErrorMessage } from "@/components/AuthScreen";
 import { Button, Txt } from "@/components/ui";
 import { colors } from "@/lib/theme";
+import { t } from "@/lib/i18n";
 
 const MIN_PASSWORD = 8;
 
@@ -53,14 +54,14 @@ export default function ForgotPasswordScreen() {
   };
 
   const savePassword = async () => {
-    if (password.length < MIN_PASSWORD) return setError(`Das Passwort braucht mindestens ${MIN_PASSWORD} Zeichen.`);
+    if (password.length < MIN_PASSWORD) return setError(t(`Das Passwort braucht mindestens ${MIN_PASSWORD} Zeichen.`, `The password needs at least ${MIN_PASSWORD} characters.`));
     const saved = await run(() => signIn.resetPasswordEmailCode.submitPassword({ password, signOutOfOtherSessions: true }));
     if (!saved) return;
     // Danach wechselt das Root-Layout von selbst in die App
     if (signIn.status === "complete") return void (await run(() => signIn.finalize()));
     // Mit zweitem Faktor geht es über die normale Anmeldung weiter
     void signIn.reset();
-    Alert.alert("Passwort geändert", "Melde dich jetzt mit deinem neuen Passwort an.");
+    Alert.alert(t("Passwort geändert", "Password changed"), t("Melde dich jetzt mit deinem neuen Passwort an.", "Now sign in with your new password."));
     router.back();
   };
 
@@ -68,21 +69,21 @@ export default function ForgotPasswordScreen() {
     <AuthScreen>
       <View style={{ gap: 6 }}>
         <Txt variant="title">
-          {step === "email" ? "Passwort vergessen" : step === "code" ? "Code eingeben" : "Neues Passwort"}
+          {step === "email" ? t("Passwort vergessen", "Forgot password") : step === "code" ? t("Code eingeben", "Enter code") : t("Neues Passwort", "New password")}
         </Txt>
         <Txt color={colors.secondary}>
           {step === "email"
-            ? "Wir schicken dir einen Code per E-Mail."
+            ? t("Wir schicken dir einen Code per E-Mail.", "We'll email you a code.")
             : step === "code"
-              ? `Wir haben dir einen Code an ${email.trim()} geschickt.`
-              : "Auf anderen Geräten wirst du dabei abgemeldet."}
+              ? t(`Wir haben dir einen Code an ${email.trim()} geschickt.`, `We sent a code to ${email.trim()}.`)
+              : t("Auf anderen Geräten wirst du dabei abgemeldet.", "You'll be signed out on your other devices.")}
         </Txt>
       </View>
 
       {step === "email" && (
         <Field
           key="email"
-          label="E-Mail"
+          label={t("E-Mail", "Email")}
           value={email}
           onChangeText={setEmail}
           autoCapitalize="none"
@@ -107,7 +108,7 @@ export default function ForgotPasswordScreen() {
       {step === "password" && (
         <Field
           key="password"
-          label="Neues Passwort"
+          label={t("Neues Passwort", "New password")}
           value={password}
           onChangeText={setPassword}
           secureTextEntry
@@ -119,12 +120,12 @@ export default function ForgotPasswordScreen() {
 
       {error && <Txt color={colors.red} accessibilityLiveRegion="polite">{error}</Txt>}
 
-      {step === "email" && <Button title="Code senden" loading={loading} disabled={!email.trim()} onPress={() => void sendCode()} />}
-      {step === "code" && <Button title="Bestätigen" loading={loading} disabled={!code.trim()} onPress={() => void verifyCode()} />}
-      {step === "password" && <Button title="Speichern" loading={loading} disabled={!password} onPress={() => void savePassword()} />}
+      {step === "email" && <Button title={t("Code senden", "Send code")} loading={loading} disabled={!email.trim()} onPress={() => void sendCode()} />}
+      {step === "code" && <Button title={t("Bestätigen", "Confirm")} loading={loading} disabled={!code.trim()} onPress={() => void verifyCode()} />}
+      {step === "password" && <Button title={t("Speichern", "Save")} loading={loading} disabled={!password} onPress={() => void savePassword()} />}
       <Button
         kind="secondary"
-        title="Zurück zur Anmeldung"
+        title={t("Zurück zur Anmeldung", "Back to sign-in")}
         disabled={loading}
         onPress={() => {
           void signIn.reset();

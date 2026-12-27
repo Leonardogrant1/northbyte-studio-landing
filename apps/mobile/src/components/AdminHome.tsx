@@ -11,6 +11,7 @@ import { formatDay, formatUsd } from "@/lib/format";
 import { useSession } from "@/lib/session";
 import { colors, fonts } from "@/lib/theme";
 import { useWebApi, type Expenses, type Overview } from "@/lib/webApi";
+import { t } from "@/lib/i18n";
 
 const VISIBLE_EXPENSES = 5;
 
@@ -51,29 +52,29 @@ function AllProjects({ query, picker }: { query: string; picker: ReactNode }) {
 
   return (
     <Screen refreshing={overview.refreshing || expenses.refreshing} onRefresh={refresh}>
-      <Txt variant="title">Übersicht</Txt>
+      <Txt variant="title">{t("Übersicht", "Overview")}</Txt>
       {picker}
 
       {(overview.error || expenses.error) && (
         <Card style={{ padding: 16, gap: 12 }}>
-          <Txt>Die Zahlen konnten nicht geladen werden.</Txt>
-          <Button kind="secondary" title="Nochmal versuchen" onPress={refresh} />
+          <Txt>{t("Die Zahlen konnten nicht geladen werden.", "The numbers couldn't be loaded.")}</Txt>
+          <Button kind="secondary" title={t("Nochmal versuchen", "Try again")} onPress={refresh} />
         </Card>
       )}
 
       <Card style={{ backgroundColor: colors.hero, padding: 24, gap: 4 }}>
-        <Txt variant="label">Gewinn</Txt>
+        <Txt variant="label">{t("Gewinn", "Profit")}</Txt>
         <Txt variant="hero" numberOfLines={1} adjustsFontSizeToFit>{money(profit)}</Txt>
-        <Txt variant="small" color={colors.secondary}>Auszahlung minus Ausgaben</Txt>
+        <Txt variant="small" color={colors.secondary}>{t("Auszahlung minus Ausgaben", "Proceeds minus expenses")}</Txt>
       </Card>
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 12 }}>
-        <Stat label="Umsatz" value={money(overview.data?.totalRevenue)} />
-        <Stat label="Auszahlung" value={money(overview.data?.totalProceeds)} />
-        <Stat label="Ausgaben" value={money(expenses.data?.total)} color={colors.red} />
+        <Stat label={t("Umsatz", "Revenue")} value={money(overview.data?.totalRevenue)} />
+        <Stat label={t("Auszahlung", "Proceeds")} value={money(overview.data?.totalProceeds)} />
+        <Stat label={t("Ausgaben", "Expenses")} value={money(expenses.data?.total)} color={colors.red} />
       </View>
       {missing.length > 0 && (
         <Txt variant="small" color={colors.yellow}>
-          Unvollständig, RevenueCat hat nicht geantwortet für: {missing.map((app) => app.name).join(", ")}
+          {t("Unvollständig, RevenueCat hat nicht geantwortet für:", "Incomplete, RevenueCat didn't respond for:")} {missing.map((app) => app.name).join(", ")}
         </Txt>
       )}
 
@@ -81,7 +82,7 @@ function AllProjects({ query, picker }: { query: string; picker: ReactNode }) {
         <View style={{ gap: 12 }}>
           <Txt variant="heading">Apps</Txt>
           {apps.length === 0 ? (
-            <Empty>Noch keine App mit RevenueCat verbunden.</Empty>
+            <Empty>{t("Noch keine App mit RevenueCat verbunden.", "No app connected to RevenueCat yet.")}</Empty>
           ) : (
             <Card>
               {apps.map((app, index) => (
@@ -89,7 +90,7 @@ function AllProjects({ query, picker }: { query: string; picker: ReactNode }) {
                   key={app.id}
                   last={index === apps.length - 1}
                   title={app.name}
-                  subtitle={app.proceeds === null ? undefined : `${formatUsd(app.proceeds)} Auszahlung`}
+                  subtitle={app.proceeds === null ? undefined : `${formatUsd(app.proceeds)} ${t("Auszahlung", "proceeds")}`}
                   left={<AppIcon name={app.name} logoUrl={accessibleApps?.find((a) => a._id === app.id)?.logoUrl} />}
                   onPress={() => setAppId(app.id)}
                   right={
@@ -108,15 +109,15 @@ function AllProjects({ query, picker }: { query: string; picker: ReactNode }) {
       )}
 
       <View style={{ gap: 12 }}>
-        <Txt variant="heading">Offen</Txt>
+        <Txt variant="heading">{t("Offen", "Open")}</Txt>
         <OpenItems />
       </View>
 
       {expenses.data && (
         <View style={{ gap: 12 }}>
-          <Txt variant="heading">Ausgaben</Txt>
+          <Txt variant="heading">{t("Ausgaben", "Expenses")}</Txt>
           {sortedExpenses.length === 0 ? (
-            <Empty>Keine Ausgaben in diesem Zeitraum.</Empty>
+            <Empty>{t("Keine Ausgaben in diesem Zeitraum.", "No expenses in this period.")}</Empty>
           ) : (
             <Card>
               {visibleExpenses.map((expense, index) => (
@@ -135,7 +136,7 @@ function AllProjects({ query, picker }: { query: string; picker: ReactNode }) {
           {sortedExpenses.length > VISIBLE_EXPENSES && (
             <Button
               kind="secondary"
-              title={showAll ? "Weniger anzeigen" : `Alle ${sortedExpenses.length} anzeigen`}
+              title={showAll ? t("Weniger anzeigen", "Show less") : t(`Alle ${sortedExpenses.length} anzeigen`, `Show all ${sortedExpenses.length}`)}
               onPress={() => setShowAll(!showAll)}
             />
           )}

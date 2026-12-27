@@ -34,7 +34,10 @@ type Message = Infer<typeof messageValidator>;
 
 const THROTTLE_MS = 60_000;
 
-const formatUsd = (amount: number) => `${amount.toFixed(2).replace(".", ",")} $`;
+/** Text in der Sprache des jeweiligen Geräts. */
+type Translate = (de: string, en: string) => string;
+const formatUsd = (amount: number, t: Translate) =>
+  t(`${amount.toFixed(2).replace(".", ",")} $`, `$${amount.toFixed(2)}`);
 const shorten = (text: string) => (text.length > 120 ? `${text.slice(0, 117)}…` : text);
 
 export const notify = internalMutation({
@@ -59,8 +62,10 @@ async function buildMessages(ctx: MutationCtx, event: NotificationEvent): Promis
       const appName = await getAppName(ctx, item.appId);
       const admins = (await usersOfType(ctx, "admin")).filter((u) => u._id !== event.actorId);
       return await toUsers(ctx, event.type, admins, {
-        title: `${isBug ? "🐞 Neuer Bug" : "💡 Neuer Feature-Wunsch"} · ${appName}`,
-        body: shorten(item.title),
+        text: (t) => ({
+          title: `${isBug ? t("🐞 Neuer Bug", "🐞 New bug") : t("💡 Neuer Feature-Wunsch", "💡 New feature request")} · ${appName}`,
+          body: shorten(item.title),
+        }),
         data: { url: isBug ? `/bug/${item._id}` : `/feature/${item._id}` },
       });
     }
@@ -77,11 +82,14 @@ async function buildMessages(ctx: MutationCtx, event: NotificationEvent): Promis
       const assigned = await Promise.all(assignments.map((a) => ctx.db.get(a.userId)));
       const support = assigned.filter((u): u is Doc<"users"> => u?.type === "support");
       return await toUsers(ctx, event.type, [...(await usersOfType(ctx, "admin")), ...support], {
-        title:
-          event.type === "new_ticket"
-            ? `🎫 Neues Ticket · ${appName}`
-            : `💬 Antwort auf Ticket #${ticket.ticketNumber} · ${appName}`,
-        body: shorten(ticket.title),
+        text: (t) => ({
+          title: `${
+            event.type === "new_ticket"
+              ? t("🎫 Neues Ticket", "🎫 New ticket")
+              : t(`💬 Antwort auf Ticket #${ticket.ticketNumber}`, `💬 Reply to ticket #${ticket.ticketNumber}`)
+          } · ${appName}`,
+          body: shorten(ticket.title),
+        }),
         data: { url: `/ticket/${ticket._id}` },
       });
     }
@@ -102,30 +110,46 @@ async function buildMessages(ctx: MutationCtx, event: NotificationEvent): Promis
       if (event.type === "affiliate_refund") {
         if (!affiliate || commission <= 0) return [];
         return await toUsers(ctx, event.type, [affiliate], {
-          title: "Zahlung erstattet",
-          body: `Ein Kunde von ${appName} hat sein Geld zurückbekommen. ${formatUsd(commission)} Provision entfallen.`,
+          text: (t) => ({
+            title: t("Zahlung erstattet", "Payment refunded"),
+            body: t(
+              `Ein Kunde von ${appName} hat sein Geld zurückbekommen. ${formatUsd(commission, t)} Provision entfallen.`,
+              `A ${appName} customer got their money back. ${formatUsd(commission, t)} commission was removed.`,
+            ),
+          }),
           data,
         });
       }
 
       const own = affiliate
-        ? await toUsers(ctx, event.type, [affiliate], commission > 0
-            ? {
-                title: `💸 ${formatUsd(commission)} verdient!`,
-                body: event.isRenewal
-                  ? `Ein Kunde hat sein ${appName}-Abo verlängert.`
-                  : `Neuer zahlender Kunde für ${appName} über deinen Code.`,
-                data,
-              }
-            : { title: "🎉 Neuer Verkauf!", body: `Jemand hat ${appName} über deinen Code gekauft.`, data })
+        ? await toUsers(ctx, event.type, [affiliate], {
+            text: (t) =>
+              commission > 0
+                ? {
+                    title: t(`💸 ${formatUsd(commission, t)} verdient!`, `💸 You earned ${formatUsd(commission, t)}!`),
+                    body: event.isRenewal
+                      ? t(`Ein Kunde hat sein ${appName}-Abo verlängert.`, `A customer renewed their ${appName} subscription.`)
+                      : t(
+                          `Neuer zahlender Kunde für ${appName} über deinen Code.`,
+                          `New paying customer for ${appName} through your code.`,
+                        ),
+                  }
+                : {
+                    title: t("🎉 Neuer Verkauf!", "🎉 New sale!"),
+                    body: t(`Jemand hat ${appName} über deinen Code gekauft.`, `Someone bought ${appName} through your code.`),
+                  },
+            data,
+          })
         : [];
       const admins = await toUsers(
         ctx,
         event.type,
         (await usersOfType(ctx, "admin")).filter((u) => u._id !== affiliate?._id),
         {
-          title: `💸 ${formatUsd(payment.price ?? 0)} · ${appName}`,
-          body: `${event.isRenewal ? "Verlängerung" : "Neuer Kunde"} über ${profile.affiliateCode}${commission > 0 ? `, Provision ${formatUsd(commission)}` : ""}`,
+          text: (t) => ({
+            title: `💸 ${formatUsd(payment.price ?? 0, t)} · ${appName}`,
+            body: `${event.isRenewal ? t("Verlängerung", "Renewal") : t("Neuer Kunde", "New customer")} ${t("über", "via")} ${profile.affiliateCode}${commission > 0 ? `, ${t("Provision", "commission")} ${formatUsd(commission, t)}` : ""}`,
+          }),
           data: { url: "/affiliates" },
         },
       );
@@ -138,9 +162,12 @@ async function buildMessages(ctx: MutationCtx, event: NotificationEvent): Promis
       const profile = await ctx.db.get(referral.affiliateId);
       const affiliate = profile?.userId ? await ctx.db.get(profile.userId) : null;
       if (!affiliate) return [];
+      const appName = await getAppName(ctx, referral.appId);
       return await toUsers(ctx, event.type, [affiliate], {
-        title: "👀 Neue Testphase",
-        body: `Jemand testet ${await getAppName(ctx, referral.appId)} über deinen Code.`,
+        text: (t) => ({
+          title: t("👀 Neue Testphase", "👀 New trial"),
+          body: t(`Jemand testet ${appName} über deinen Code.`, `Someone is trying ${appName} through your code.`),
+        }),
         data: { url: "/" },
       });
     }
@@ -177,7 +204,7 @@ async function toUsers(
   ctx: MutationCtx,
   kind: NotificationKind,
   users: Doc<"users">[],
-  message: Omit<Message, "to">,
+  message: { text: (t: Translate) => { title: string; body: string }; data: Message["data"] },
 ): Promise<Message[]> {
   const result: Message[] = [];
   for (const user of users) {
@@ -191,7 +218,10 @@ async function toUsers(
       .query("push_tokens")
       .withIndex("by_user", (q) => q.eq("userId", user._id))
       .collect();
-    for (const { token } of tokens) result.push({ to: token, ...message });
+    for (const { token, language = "de" } of tokens) {
+      const text = message.text((de, en) => (language === "de" ? de : en));
+      result.push({ to: token, ...text, data: message.data });
+    }
   }
   return result;
 }

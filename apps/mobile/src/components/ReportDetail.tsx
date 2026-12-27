@@ -3,6 +3,7 @@ import { Alert, View } from "react-native";
 import { Card, Empty, Loading, Screen, Segmented, Txt } from "./ui";
 import { errorMessage, formatDateTime } from "@/lib/format";
 import { colors } from "@/lib/theme";
+import { t } from "@/lib/i18n";
 
 /** Detail zu einem Bug oder Feature-Wunsch mit Statuswechsel. */
 export function ReportDetail({
@@ -19,14 +20,14 @@ export function ReportDetail({
 }) {
   const [saving, setSaving] = useState(false);
   if (item === undefined) return <Loading />;
-  if (item === null) return <Screen><Empty>Den Eintrag gibt es nicht mehr.</Empty></Screen>;
+  if (item === null) return <Screen><Empty>{t("Den Eintrag gibt es nicht mehr.", "This item no longer exists.")}</Empty></Screen>;
 
   const save = async (status: string) => {
     setSaving(true);
     try {
       await onChangeStatus(status);
     } catch (error) {
-      Alert.alert("Nicht gespeichert", errorMessage(error, "Bitte versuch es nochmal."));
+      Alert.alert(t("Nicht gespeichert", "Not saved"), errorMessage(error, t("Bitte versuch es nochmal.", "Please try again.")));
     } finally {
       setSaving(false);
     }
@@ -35,9 +36,9 @@ export function ReportDetail({
     if (saving || status === item.status) return;
     const target = statuses.find((s) => s.id === status);
     if (status !== statuses[statuses.length - 1].id) return void save(status);
-    Alert.alert(`Auf „${target?.label}“ setzen?`, finalStatusHint, [
-      { text: "Abbrechen", style: "cancel" },
-      { text: "Setzen", onPress: () => void save(status) },
+    Alert.alert(t(`Auf „${target?.label}“ setzen?`, `Change to “${target?.label}”?`), finalStatusHint, [
+      { text: t("Abbrechen", "Cancel"), style: "cancel" },
+      { text: t("Setzen", "Change"), onPress: () => void save(status) },
     ]);
   };
 
@@ -46,7 +47,7 @@ export function ReportDetail({
       <View style={{ gap: 6 }}>
         <Txt variant="title" selectable>{item.title}</Txt>
         <Txt variant="small" color={colors.muted}>
-          {formatDateTime(item._creationTime)}{item.upvotes > 0 ? ` · ${item.upvotes} Stimmen` : ""}
+          {formatDateTime(item._creationTime)}{item.upvotes > 0 ? ` · ${item.upvotes} ${t("Stimmen", "votes")}` : ""}
         </Txt>
       </View>
       <Segmented
@@ -56,7 +57,7 @@ export function ReportDetail({
         options={statuses.map((s) => ({ value: s.id, label: s.label }))}
       />
       <Card style={{ padding: 20 }}>
-        <Txt selectable>{item.description || "Keine Beschreibung."}</Txt>
+        <Txt selectable>{item.description || t("Keine Beschreibung.", "No description.")}</Txt>
       </Card>
     </Screen>
   );

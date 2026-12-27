@@ -1,11 +1,12 @@
 import { useState } from "react";
 import { Segmented } from "./ui";
+import { t } from "@/lib/i18n";
 
 const RANGES = [
-  { value: "7", label: "7 Tage" },
-  { value: "30", label: "30 Tage" },
-  { value: "90", label: "90 Tage" },
-  { value: "all", label: "Gesamt" },
+  { value: "7", label: t("7 Tage", "7 days") },
+  { value: "30", label: t("30 Tage", "30 days") },
+  { value: "90", label: t("90 Tage", "90 days") },
+  { value: "all", label: t("Gesamt", "All time") },
 ] as const;
 type Range = (typeof RANGES)[number]["value"];
 
@@ -22,15 +23,15 @@ export function useRange() {
   const [range, setRange] = useState<Range>("30");
   return {
     fromMs: startOf(range),
-    picker: <Segmented label="Zeitraum" options={RANGES} value={range} onChange={setRange} />,
+    picker: <Segmented label={t("Zeitraum", "Period")} options={RANGES} value={range} onChange={setRange} />,
   };
 }
 
 const DAY_RANGES = [
-  { value: "7", label: "7 Tage" },
-  { value: "30", label: "30 Tage" },
-  { value: "90", label: "90 Tage" },
-  { value: "365", label: "1 Jahr" },
+  { value: "7", label: t("7 Tage", "7 days") },
+  { value: "30", label: t("30 Tage", "30 days") },
+  { value: "90", label: t("90 Tage", "90 days") },
+  { value: "365", label: t("1 Jahr", "1 year") },
 ] as const;
 
 const isoDay = (d: Date) =>
@@ -43,6 +44,6 @@ export function useDayRange() {
   from.setDate(from.getDate() - (Number(days) - 1));
   return {
     query: `range=custom&currency=USD&from=${isoDay(from)}&to=${isoDay(new Date())}`,
-    picker: <Segmented label="Zeitraum" options={DAY_RANGES} value={days} onChange={setDays} />,
+    picker: <Segmented label={t("Zeitraum", "Period")} options={DAY_RANGES} value={days} onChange={setDays} />,
   };
 }

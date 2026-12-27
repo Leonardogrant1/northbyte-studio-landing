@@ -4,6 +4,7 @@ import { api } from "@backend/api";
 import type { Id } from "@backend/dataModel";
 import { ReportDetail } from "@/components/ReportDetail";
 import { FEATURE_STATUSES } from "@/lib/statuses";
+import { t } from "@/lib/i18n";
 
 export default function FeatureScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -14,7 +15,7 @@ export default function FeatureScreen() {
     <ReportDetail
       item={item}
       statuses={FEATURE_STATUSES}
-      finalStatusHint="Alle, die diesen Eintrag abonniert haben, bekommen eine E-Mail."
+      finalStatusHint={t("Alle, die diesen Eintrag abonniert haben, bekommen eine E-Mail.", "Everyone subscribed to this item will get an email.")}
       onChangeStatus={(status) => update({ featureId, status })}
     />
   );

@@ -6,6 +6,7 @@ import { Card, Empty, Loading, Row, Screen, Segmented, Status, Txt } from "@/com
 import { formatDateTime } from "@/lib/format";
 import { useSession } from "@/lib/session";
 import { colors } from "@/lib/theme";
+import { t } from "@/lib/i18n";
 
 type Filter = "support" | "user" | "closed";
 
@@ -26,17 +27,17 @@ export default function TicketsScreen() {
     <Screen>
       <Txt variant="title">Tickets</Txt>
       <Segmented
-        label="Tickets filtern"
+        label={t("Tickets filtern", "Filter tickets")}
         value={filter}
         onChange={setFilter}
         options={[
-          { value: "support", label: `Offen (${count("support")})` },
-          { value: "user", label: `Wartet (${count("user")})` },
-          { value: "closed", label: "Erledigt" },
+          { value: "support", label: `${t("Offen", "Open")} (${count("support")})` },
+          { value: "user", label: `${t("Wartet", "Waiting")} (${count("user")})` },
+          { value: "closed", label: t("Erledigt", "Closed") },
         ]}
       />
       {visible.length === 0 ? (
-        <Empty>{filter === "support" ? "Alles beantwortet 🎉" : "Hier ist gerade nichts."}</Empty>
+        <Empty>{filter === "support" ? t("Alles beantwortet 🎉", "All caught up 🎉") : t("Hier ist gerade nichts.", "Nothing here right now.")}</Empty>
       ) : (
         <Card>
           {visible.map((ticket, index) => (

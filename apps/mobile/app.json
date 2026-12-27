@@ -44,6 +44,15 @@
           "color": "#80DAFE",
           "defaultChannel": "default"
         }
+      ],
+      [
+        "expo-localization",
+        {
+          "supportedLocales": [
+            "en",
+            "de"
+          ]
+        }
       ]
     ],
     "experiments": {

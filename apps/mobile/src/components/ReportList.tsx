@@ -3,6 +3,7 @@ import { Card, Empty, Loading, Row, Screen, Segmented, Txt } from "./ui";
 import { formatDateTime } from "@/lib/format";
 import { useSession } from "@/lib/session";
 import { colors } from "@/lib/theme";
+import { t } from "@/lib/i18n";
 
 interface Report {
   _id: string;
@@ -44,7 +45,7 @@ export function ReportList({
         }))}
       />
       {visible.length === 0 ? (
-        <Empty>Hier ist gerade nichts.</Empty>
+        <Empty>{t("Hier ist gerade nichts.", "Nothing here right now.")}</Empty>
       ) : (
         <Card>
           {visible.map((item, index) => (

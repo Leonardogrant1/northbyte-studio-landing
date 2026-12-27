@@ -7,17 +7,18 @@ import { Txt } from "./ui";
 import { useSession, type CurrentUser } from "@/lib/session";
 import { colors, fonts } from "@/lib/theme";
 import { useTeamInbox } from "@/lib/useTeamInbox";
+import { t } from "@/lib/i18n";
 
 type Path = "/" | "/affiliates" | "/tickets" | "/bugs" | "/features" | "/settings";
 type Role = CurrentUser["type"];
 
 const ITEMS: { path: Path; label: string; icon: ComponentProps<typeof Ionicons>["name"]; roles?: Role[] }[] = [
-  { path: "/", label: "Übersicht", icon: "home" },
+  { path: "/", label: t("Übersicht", "Overview"), icon: "home" },
   { path: "/affiliates", label: "Affiliates", icon: "stats-chart", roles: ["admin"] },
   { path: "/tickets", label: "Tickets", icon: "chatbubbles", roles: ["admin", "support"] },
   { path: "/bugs", label: "Bugs", icon: "bug", roles: ["admin"] },
   { path: "/features", label: "Features", icon: "bulb", roles: ["admin"] },
-  { path: "/settings", label: "Einstellungen", icon: "settings" },
+  { path: "/settings", label: t("Einstellungen", "Settings"), icon: "settings" },
 ];
 
 /** Inhalt des seitlichen Menüs, je nach Rolle. */
@@ -44,7 +45,7 @@ export function Menu({ onClose }: { onClose: () => void }) {
               key={item.path}
               accessibilityRole="link"
               accessibilityState={{ selected: active }}
-              accessibilityLabel={badge ? `${item.label}, ${badge} offen` : item.label}
+              accessibilityLabel={badge ? `${item.label}, ${badge} ${t("offen", "open")}` : item.label}
               onPress={() => {
                 onClose();
                 router.navigate(item.path);

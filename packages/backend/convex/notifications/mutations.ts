@@ -5,7 +5,7 @@ import { kindsForRole, NotificationKind } from "./kinds";
 
 /** Gerät für Pushes anmelden. Meldet sich ein anderer User auf dem Gerät an, wandert es zu ihm. */
 export const registerToken = mutation({
-  args: { token: v.string(), platform: v.union(v.literal("ios"), v.literal("android")) },
+  args: { token: v.string(), platform: v.union(v.literal("ios"), v.literal("android")), language: v.optional(v.union(v.literal("de"), v.literal("en"))) },
   handler: async (ctx, args) => {
     const user = await requireUser(ctx);
     if (!/^Expo(nent)?PushToken\[[^\]]+\]$/.test(args.token)) throw new Error("Ungültiger Push-Token");
@@ -14,7 +14,7 @@ export const registerToken = mutation({
       .query("push_tokens")
       .withIndex("by_token", (q) => q.eq("token", args.token))
       .first();
-    const data = { userId: user._id, platform: args.platform, updatedAt: Date.now() };
+    const data = { userId: user._id, platform: args.platform, language: args.language, updatedAt: Date.now() };
     if (existing) await ctx.db.patch(existing._id, data);
     else await ctx.db.insert("push_tokens", { token: args.token, ...data });
   },

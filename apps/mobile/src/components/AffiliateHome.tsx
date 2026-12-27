@@ -10,6 +10,7 @@ import { Card, Empty, Loading, Row, Screen, Stat, Txt } from "./ui";
 import { formatDateTime, formatInt, formatPercent, formatUsd } from "@/lib/format";
 import { useSession } from "@/lib/session";
 import { colors, fonts } from "@/lib/theme";
+import { t } from "@/lib/i18n";
 
 export function AffiliateHome() {
   const { user, environment } = useSession();
@@ -23,7 +24,7 @@ export function AffiliateHome() {
     return (
       <Screen>
         <Txt variant="title">Hey{user.name ? `, ${user.name}` : ""} 👋</Txt>
-        <Empty>Für deinen Account gibt es noch kein Affiliate-Profil.</Empty>
+        <Empty>{t("Für deinen Account gibt es noch kein Affiliate-Profil.", "Your account doesn't have an affiliate profile yet.")}</Empty>
       </Screen>
     );
   }
@@ -41,7 +42,7 @@ export function AffiliateHome() {
         <>
           {picker}
           <Card style={{ backgroundColor: colors.hero, padding: 24, gap: 4 }}>
-            <Txt variant="label">Verdient</Txt>
+            <Txt variant="label">{t("Verdient", "Earned")}</Txt>
             <Txt variant="hero" numberOfLines={1} adjustsFontSizeToFit>
               {stats ? formatUsd(stats.earned ?? 0) : "–"}
             </Txt>
@@ -52,7 +53,7 @@ export function AffiliateHome() {
       <Card style={{ padding: 20, gap: 12 }}>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
           <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-            <Txt variant="label">Dein Code</Txt>
+            <Txt variant="label">{t("Dein Code", "Your code")}</Txt>
             <Txt variant="heading" selectable>{profile.affiliateCode}</Txt>
           </View>
           <CopyButton text={profile.affiliateCode} />
@@ -62,30 +63,30 @@ export function AffiliateHome() {
 
       {showEarnings && stats && (
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 12 }}>
-          <Stat label="Zahlende Kunden" value={formatInt(stats.convertedUsers)} />
-          <Stat label="Aktive Testphasen" value={formatInt(stats.activeTrials)} />
+          <Stat label={t("Zahlende Kunden", "Paying customers")} value={formatInt(stats.convertedUsers)} />
+          <Stat label={t("Aktive Testphasen", "Active trials")} value={formatInt(stats.activeTrials)} />
           {(profile.commissionOnRenewals || stats.hasRenewals) && (
-            <Stat label="Verlängerungen" value={formatInt(stats.renewals)} />
+            <Stat label={t("Verlängerungen", "Renewals")} value={formatInt(stats.renewals)} />
           )}
-          <Stat label="Gebrachte Nutzer" value={formatInt(stats.referredUsers)} />
-          <Stat label="Link-Aufrufe" value={formatInt(stats.linkViews)} />
-          <Stat label="Zum Store geklickt" value={formatPercent(stats.clickThroughRate)} />
+          <Stat label={t("Gebrachte Nutzer", "Referred users")} value={formatInt(stats.referredUsers)} />
+          <Stat label={t("Link-Aufrufe", "Link views")} value={formatInt(stats.linkViews)} />
+          <Stat label={t("Zum Store geklickt", "Clicked to store")} value={formatPercent(stats.clickThroughRate)} />
         </View>
       )}
 
       {showEarnings && payments && (
         <View style={{ gap: 12 }}>
-          <Txt variant="heading">Letzte Zahlungen</Txt>
+          <Txt variant="heading">{t("Letzte Zahlungen", "Recent payments")}</Txt>
           {payments.length === 0 ? (
-            <Empty>Noch keine Zahlungen über deinen Code.</Empty>
+            <Empty>{t("Noch keine Zahlungen über deinen Code.", "No payments through your code yet.")}</Empty>
           ) : (
             <Card>
               {payments.map((payment, index) => (
                 <Row
                   key={payment.id}
                   last={index === payments.length - 1}
-                  title={`${payment.appName} · ${payment.isRenewal ? "Verlängerung" : "Neuer Kunde"}`}
-                  subtitle={`${formatDateTime(payment.paidAt)}${payment.isRefunded ? " · Erstattet" : ""}`}
+                  title={`${payment.appName} · ${payment.isRenewal ? t("Verlängerung", "Renewal") : t("Neuer Kunde", "New customer")}`}
+                  subtitle={`${formatDateTime(payment.paidAt)}${payment.isRefunded ? t(" · Erstattet", " · Refunded") : ""}`}
                   right={
                     <Txt
                       style={[
@@ -108,12 +109,12 @@ export function AffiliateHome() {
 }
 
 function describeDeal(profile: { commissionType: string; commissionAmount: number; commissionOnRenewals?: boolean }) {
-  if (profile.commissionType === "flat") return `Pauschale: ${formatUsd(profile.commissionAmount)}`;
+  if (profile.commissionType === "flat") return `${t("Pauschale", "Flat fee")}: ${formatUsd(profile.commissionAmount)}`;
   const amount =
     profile.commissionType === "percentage"
-      ? `${String(profile.commissionAmount).replace(".", ",")} %`
+      ? t(`${String(profile.commissionAmount).replace(".", ",")} %`, `${profile.commissionAmount}%`)
       : formatUsd(profile.commissionAmount);
-  return `${amount} auf ${profile.commissionOnRenewals ? "jede Zahlung, auch Verlängerungen" : "die erste Zahlung"}`;
+  return `${amount} ${t("auf", "on")} ${profile.commissionOnRenewals ? t("jede Zahlung, auch Verlängerungen", "every payment, including renewals") : t("die erste Zahlung", "the first payment")}`;
 }
 
 function CopyButton({ text }: { text: string }) {
@@ -127,7 +128,7 @@ function CopyButton({ text }: { text: string }) {
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel="Code kopieren"
+      accessibilityLabel={t("Code kopieren", "Copy code")}
       onPress={async () => {
         await Clipboard.setStringAsync(text);
         setCopied(true);
@@ -142,7 +143,7 @@ function CopyButton({ text }: { text: string }) {
         opacity: pressed ? 0.7 : 1,
       })}
     >
-      <Txt style={{ fontFamily: fonts.semibold }} color={colors.accent}>{copied ? "Kopiert" : "Kopieren"}</Txt>
+      <Txt style={{ fontFamily: fonts.semibold }} color={colors.accent}>{copied ? t("Kopiert", "Copied") : t("Kopieren", "Copy")}</Txt>
     </Pressable>
   );
 }

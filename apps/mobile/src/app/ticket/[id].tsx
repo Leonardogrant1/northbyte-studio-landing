@@ -9,6 +9,7 @@ import type { Id } from "@backend/dataModel";
 import { Button, Loading, Screen, Status, Txt } from "@/components/ui";
 import { errorMessage, formatDateTime } from "@/lib/format";
 import { colors, fonts } from "@/lib/theme";
+import { t } from "@/lib/i18n";
 
 export default function TicketScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -30,7 +31,7 @@ export default function TicketScreen() {
     try {
       await action();
     } catch (error) {
-      Alert.alert("Das hat nicht geklappt", errorMessage(error, "Bitte versuch es nochmal."));
+      Alert.alert(t("Das hat nicht geklappt", "That didn't work"), errorMessage(error, t("Bitte versuch es nochmal.", "Please try again.")));
     } finally {
       setBusy(null);
     }
@@ -50,16 +51,16 @@ export default function TicketScreen() {
             #{ticket.ticketNumber} · {ticket.appName}{ticket.email ? ` · ${ticket.email}` : ""}
           </Txt>
           <Status
-            label={!isOpen ? "Erledigt" : ticket.waitingOn === "support" ? "Wartet auf uns" : "Wartet auf Nutzer"}
+            label={!isOpen ? t("Erledigt", "Closed") : ticket.waitingOn === "support" ? t("Wartet auf uns", "Waiting for us") : t("Wartet auf Nutzer", "Waiting for user")}
             color={!isOpen ? colors.green : ticket.waitingOn === "support" ? colors.accent : colors.yellow}
           />
         </View>
 
-        <Message author="Nutzer" date={ticket.createdAt} body={ticket.description} attachments={ticket.assets?.length} />
+        <Message author={t("Nutzer", "User")} date={ticket.createdAt} body={ticket.description} attachments={ticket.assets?.length} />
         {messages.map((message) => (
           <Message
             key={message._id}
-            author={message.externalAuthorId ? "Nutzer" : message.authorName}
+            author={message.externalAuthorId ? t("Nutzer", "User") : message.authorName}
             date={message.createdAt}
             body={message.body}
             attachments={message.assets?.length}
@@ -69,7 +70,7 @@ export default function TicketScreen() {
 
         <Button
           kind="secondary"
-          title={isOpen ? "Ticket schließen" : "Ticket wieder öffnen"}
+          title={isOpen ? t("Ticket schließen", "Close ticket") : t("Ticket wieder öffnen", "Reopen ticket")}
           loading={busy === "status"}
           disabled={busy !== null}
           onPress={() => void run("status", () => (isOpen ? close({ ticketId }) : reopen({ ticketId })))}
@@ -81,14 +82,14 @@ export default function TicketScreen() {
           <TextInput
             value={body}
             onChangeText={setBody}
-            placeholder={ticket.email ? "Antwort schreiben, geht auch per E-Mail raus" : "Antwort schreiben"}
+            placeholder={ticket.email ? t("Antwort schreiben, geht auch per E-Mail raus", "Write a reply, also sent by email") : t("Antwort schreiben", "Write a reply")}
             placeholderTextColor={colors.muted}
             multiline
             style={styles.input}
-            accessibilityLabel="Antwort"
+            accessibilityLabel={t("Antwort", "Reply")}
           />
           <Button
-            title="Senden"
+            title={t("Senden", "Send")}
             loading={busy === "send"}
             disabled={!body.trim() || busy !== null}
             onPress={() =>
@@ -123,7 +124,9 @@ function Message({
       <Txt selectable>{body}</Txt>
       {attachments > 0 && (
         <Txt variant="small" color={colors.accent}>
-          {attachments === 1 ? "1 Anhang" : `${attachments} Anhänge`}, im Web ansehen
+          {attachments === 1
+            ? t("1 Anhang, im Web ansehen", "1 attachment, view on the web")
+            : t(`${attachments} Anhänge, im Web ansehen`, `${attachments} attachments, view on the web`)}
         </Txt>
       )}
     </View>

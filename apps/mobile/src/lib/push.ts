@@ -2,6 +2,7 @@ import Constants from "expo-constants";
 import * as Notifications from "expo-notifications";
 import * as SecureStore from "expo-secure-store";
 import { Platform } from "react-native";
+import { t } from "./i18n";
 
 const TOKEN_KEY = "push-token";
 
@@ -20,7 +21,7 @@ export type PushResult = { token: string } | { problem: "denied" | "unavailable"
 export async function getPushToken(): Promise<PushResult> {
   if (Platform.OS === "android") {
     await Notifications.setNotificationChannelAsync("default", {
-      name: "Benachrichtigungen",
+      name: t("Benachrichtigungen", "Notifications"),
       importance: Notifications.AndroidImportance.HIGH,
     });
   }

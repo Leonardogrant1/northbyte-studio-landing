@@ -5,6 +5,7 @@ import { useSignIn } from "@clerk/expo";
 import { AuthScreen, Field, TextLink, authErrorMessage } from "@/components/AuthScreen";
 import { Button, Txt } from "@/components/ui";
 import { colors } from "@/lib/theme";
+import { t } from "@/lib/i18n";
 
 type Step = "password" | "totp" | "email_code";
 
@@ -39,7 +40,7 @@ export default function SignInScreen() {
       if (sendError) return setError(authErrorMessage(sendError));
       return setStep("email_code");
     }
-    setError("Diese Anmeldung geht nur im Web. Bitte wende dich an einen Admin.");
+    setError(t("Diese Anmeldung geht nur im Web. Bitte wende dich an einen Admin.", "This sign-in only works on the web. Please contact an admin."));
   };
 
   const submitCode = async () => {
@@ -62,20 +63,20 @@ export default function SignInScreen() {
   return (
     <AuthScreen>
         <View style={{ gap: 6 }}>
-          <Txt variant="title">{step === "password" ? "Anmelden" : "Code eingeben"}</Txt>
+          <Txt variant="title">{step === "password" ? t("Anmelden", "Sign in") : t("Code eingeben", "Enter code")}</Txt>
           <Txt color={colors.secondary}>
             {step === "password"
-              ? "Mit der E-Mail-Adresse, an die deine Einladung ging."
+              ? t("Mit der E-Mail-Adresse, an die deine Einladung ging.", "Use the email address your invitation was sent to.")
               : step === "totp"
-                ? "Den Code findest du in deiner Authenticator-App."
-                : `Wir haben dir einen Code an ${email.trim()} geschickt.`}
+                ? t("Den Code findest du in deiner Authenticator-App.", "You'll find the code in your authenticator app.")
+                : t(`Wir haben dir einen Code an ${email.trim()} geschickt.`, `We sent a code to ${email.trim()}.`)}
           </Txt>
         </View>
 
         {step === "password" ? (
           <>
             <Field
-              label="E-Mail"
+              label={t("E-Mail", "Email")}
               value={email}
               onChangeText={setEmail}
               autoCapitalize="none"
@@ -87,7 +88,7 @@ export default function SignInScreen() {
               onSubmitEditing={() => passwordRef.current?.focus()}
             />
             <Field
-              label="Passwort"
+              label={t("Passwort", "Password")}
               ref={passwordRef}
               value={password}
               onChangeText={setPassword}
@@ -113,17 +114,17 @@ export default function SignInScreen() {
         {error && <Txt color={colors.red} accessibilityLiveRegion="polite">{error}</Txt>}
 
         {step === "password" ? (
-          <Button title="Anmelden" loading={loading} disabled={!email.trim() || !password} onPress={() => void submitPassword()} />
+          <Button title={t("Anmelden", "Sign in")} loading={loading} disabled={!email.trim() || !password} onPress={() => void submitPassword()} />
         ) : (
           <>
-            <Button title="Bestätigen" loading={loading} disabled={!code.trim()} onPress={() => void submitCode()} />
-            <Button kind="secondary" title="Zurück" onPress={restart} />
+            <Button title={t("Bestätigen", "Confirm")} loading={loading} disabled={!code.trim()} onPress={() => void submitCode()} />
+            <Button kind="secondary" title={t("Zurück", "Back")} onPress={restart} />
           </>
         )}
         {step === "password" && (
           <View style={{ gap: 4 }}>
-            <TextLink title="Passwort vergessen?" onPress={() => router.push("/forgot-password")} />
-            <TextLink title="Einladung annehmen" onPress={() => router.push("/invite")} />
+            <TextLink title={t("Passwort vergessen?", "Forgot password?")} onPress={() => router.push("/forgot-password")} />
+            <TextLink title={t("Einladung annehmen", "Accept invitation")} onPress={() => router.push("/invite")} />
           </View>
         )}
     </AuthScreen>

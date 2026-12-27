@@ -8,6 +8,7 @@ import { AppIcon } from "./AppIcon";
 import { Row, Txt } from "./ui";
 import { useSession } from "@/lib/session";
 import { colors } from "@/lib/theme";
+import { t } from "@/lib/i18n";
 
 /** App-Auswahl in der Kopfzeile. Gilt gemeinsam für alle Seiten, die nach App filtern. */
 export function AppPicker() {
@@ -19,16 +20,16 @@ export function AppPicker() {
   // Bei nur einer App gibt es nichts auszuwählen
   if (!apps || apps.length < 2) return null;
   const options = [
-    { id: null, name: "Alle Apps", logoUrl: null },
+    { id: null, name: t("Alle Apps", "All apps"), logoUrl: null },
     ...apps.map((app) => ({ id: app._id, name: app.name, logoUrl: app.logoUrl })).sort((a, b) => a.name.localeCompare(b.name)),
   ];
-  const label = options.find((option) => option.id === appId)?.name ?? "Alle Apps";
+  const label = options.find((option) => option.id === appId)?.name ?? t("Alle Apps", "All apps");
 
   return (
     <>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={`App auswählen, aktuell ${label}`}
+        accessibilityLabel={t(`App auswählen, aktuell ${label}`, `Select app, currently ${label}`)}
         hitSlop={6}
         onPress={() => setOpen(true)}
         style={({ pressed }) => [styles.trigger, appId !== null && { borderColor: colors.accent }, pressed && { opacity: 0.7 }]}
@@ -41,9 +42,9 @@ export function AppPicker() {
 
       <Modal visible={open} transparent animationType="fade" statusBarTranslucent onRequestClose={() => setOpen(false)}>
         <View style={styles.modal}>
-          <Pressable style={StyleSheet.absoluteFill} accessibilityLabel="Schließen" onPress={() => setOpen(false)} />
+          <Pressable style={StyleSheet.absoluteFill} accessibilityLabel={t("Schließen", "Close")} onPress={() => setOpen(false)} />
           <View style={[styles.sheet, { paddingBottom: insets.bottom + 8 }]} accessibilityViewIsModal>
-            <Txt variant="heading" style={{ paddingHorizontal: 16, paddingVertical: 16 }}>App auswählen</Txt>
+            <Txt variant="heading" style={{ paddingHorizontal: 16, paddingVertical: 16 }}>{t("App auswählen", "Select app")}</Txt>
             <ScrollView bounces={false}>
               {options.map((option, index) => (
                 <Row

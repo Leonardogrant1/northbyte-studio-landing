@@ -7,6 +7,7 @@ import { api } from "@backend/api";
 import { AuthScreen, Field, authErrorMessage } from "@/components/AuthScreen";
 import { Button, Txt } from "@/components/ui";
 import { colors } from "@/lib/theme";
+import { t } from "@/lib/i18n";
 
 const MIN_PASSWORD = 8;
 
@@ -45,15 +46,15 @@ export default function InviteScreen() {
   const submitEmail = () =>
     run(async () => {
       const invite = await convex.query(api.user_invites.queries.getOpenInviteByEmail, { email: email.trim() });
-      if (!invite) return "Für diese E-Mail gibt es keine offene Einladung. Schon angenommen? Dann melde dich an.";
+      if (!invite) return t("Für diese E-Mail gibt es keine offene Einladung. Schon angenommen? Dann melde dich an.", "There is no open invitation for this email. Already accepted it? Then sign in.");
       setStep("details");
       return null;
     });
 
   const submitDetails = () =>
     run(async () => {
-      if (password.length < MIN_PASSWORD) return `Das Passwort braucht mindestens ${MIN_PASSWORD} Zeichen.`;
-      if (password !== confirm) return "Die Passwörter stimmen nicht überein.";
+      if (password.length < MIN_PASSWORD) return t(`Das Passwort braucht mindestens ${MIN_PASSWORD} Zeichen.`, `The password needs at least ${MIN_PASSWORD} characters.`);
+      if (password !== confirm) return t("Die Passwörter stimmen nicht überein.", "The passwords don't match.");
       const created = await signUp.password({
         emailAddress: email.trim().toLowerCase(),
         password,
@@ -71,7 +72,7 @@ export default function InviteScreen() {
     run(async () => {
       const verified = await signUp.verifications.verifyEmailCode({ code: code.trim() });
       if (verified.error) return authErrorMessage(verified.error);
-      if (signUp.status !== "complete") return "Die Registrierung ist unvollständig. Bitte wende dich an einen Admin.";
+      if (signUp.status !== "complete") return t("Die Registrierung ist unvollständig. Bitte wende dich an einen Admin.", "Your registration is incomplete. Please contact an admin.");
       const finalized = await signUp.finalize();
       return finalized.error ? authErrorMessage(finalized.error) : null;
     });
@@ -80,8 +81,8 @@ export default function InviteScreen() {
     return (
       <AuthScreen>
         <View style={{ gap: 6 }}>
-          <Txt variant="title">Code eingeben</Txt>
-          <Txt color={colors.secondary}>Wir haben dir einen Code an {email.trim()} geschickt.</Txt>
+          <Txt variant="title">{t("Code eingeben", "Enter code")}</Txt>
+          <Txt color={colors.secondary}>{t(`Wir haben dir einen Code an ${email.trim()} geschickt.`, `We sent a code to ${email.trim()}.`)}</Txt>
         </View>
         <Field
           label="Code"
@@ -93,10 +94,10 @@ export default function InviteScreen() {
           autoFocus
         />
         {error && <Txt color={colors.red} accessibilityLiveRegion="polite">{error}</Txt>}
-        <Button title="Bestätigen" loading={loading} disabled={!code.trim()} onPress={() => void submitCode()} />
+        <Button title={t("Bestätigen", "Confirm")} loading={loading} disabled={!code.trim()} onPress={() => void submitCode()} />
         <Button
           kind="secondary"
-          title="Zurück"
+          title={t("Zurück", "Back")}
           disabled={loading}
           onPress={() => {
             void signUp.reset();
@@ -113,11 +114,11 @@ export default function InviteScreen() {
     return (
       <AuthScreen>
         <View style={{ gap: 6 }}>
-          <Txt variant="title">Einladung annehmen</Txt>
-          <Txt color={colors.secondary}>Gib die E-Mail-Adresse ein, an die wir deine Einladung geschickt haben.</Txt>
+          <Txt variant="title">{t("Einladung annehmen", "Accept invitation")}</Txt>
+          <Txt color={colors.secondary}>{t("Gib die E-Mail-Adresse ein, an die wir deine Einladung geschickt haben.", "Enter the email address we sent your invitation to.")}</Txt>
         </View>
         <Field
-          label="E-Mail"
+          label={t("E-Mail", "Email")}
           value={email}
           onChangeText={setEmail}
           autoCapitalize="none"
@@ -127,8 +128,8 @@ export default function InviteScreen() {
           autoComplete="email"
         />
         {error && <Txt color={colors.red} accessibilityLiveRegion="polite">{error}</Txt>}
-        <Button title="Weiter" loading={loading} disabled={!email.trim()} onPress={() => void submitEmail()} />
-        <Button kind="secondary" title="Zurück zur Anmeldung" disabled={loading} onPress={() => router.back()} />
+        <Button title={t("Weiter", "Continue")} loading={loading} disabled={!email.trim()} onPress={() => void submitEmail()} />
+        <Button kind="secondary" title={t("Zurück zur Anmeldung", "Back to sign-in")} disabled={loading} onPress={() => router.back()} />
       </AuthScreen>
     );
   }
@@ -136,18 +137,18 @@ export default function InviteScreen() {
   return (
     <AuthScreen>
       <View style={{ gap: 6 }}>
-        <Txt variant="title">Willkommen!</Txt>
-        <Txt color={colors.secondary}>Einladung für {email.trim()} gefunden. Leg jetzt dein Passwort fest.</Txt>
+        <Txt variant="title">{t("Willkommen!", "Welcome!")}</Txt>
+        <Txt color={colors.secondary}>{t(`Einladung für ${email.trim()} gefunden. Leg jetzt dein Passwort fest.`, `We found the invitation for ${email.trim()}. Now set your password.`)}</Txt>
       </View>
-      <Field label="Vorname" value={firstName} onChangeText={setFirstName} textContentType="givenName" autoComplete="given-name" />
-      <Field label="Nachname" value={lastName} onChangeText={setLastName} textContentType="familyName" autoComplete="family-name" />
-      <Field label="Passwort" value={password} onChangeText={setPassword} secureTextEntry textContentType="newPassword" autoComplete="new-password" />
-      <Field label="Passwort bestätigen" value={confirm} onChangeText={setConfirm} secureTextEntry textContentType="newPassword" autoComplete="new-password" />
+      <Field label={t("Vorname", "First name")} value={firstName} onChangeText={setFirstName} textContentType="givenName" autoComplete="given-name" />
+      <Field label={t("Nachname", "Last name")} value={lastName} onChangeText={setLastName} textContentType="familyName" autoComplete="family-name" />
+      <Field label={t("Passwort", "Password")} value={password} onChangeText={setPassword} secureTextEntry textContentType="newPassword" autoComplete="new-password" />
+      <Field label={t("Passwort bestätigen", "Confirm password")} value={confirm} onChangeText={setConfirm} secureTextEntry textContentType="newPassword" autoComplete="new-password" />
       {/* Clerk hängt hier bei Bedarf den Bot-Schutz ein */}
       <View nativeID="clerk-captcha" />
       {error && <Txt color={colors.red} accessibilityLiveRegion="polite">{error}</Txt>}
-      <Button title="Weiter" loading={loading} disabled={!complete} onPress={() => void submitDetails()} />
-      <Button kind="secondary" title="Zurück" disabled={loading} onPress={() => { setError(null); setStep("email"); }} />
+      <Button title={t("Weiter", "Continue")} loading={loading} disabled={!complete} onPress={() => void submitDetails()} />
+      <Button kind="secondary" title={t("Zurück", "Back")} disabled={loading} onPress={() => { setError(null); setStep("email"); }} />
     </AuthScreen>
   );
 }

@@ -14,6 +14,7 @@ import { Button, Loading, Txt } from "@/components/ui";
 import { PushProvider } from "@/lib/pushProblem";
 import { SessionProvider, type CurrentUser } from "@/lib/session";
 import { colors, fonts } from "@/lib/theme";
+import { t } from "@/lib/i18n";
 
 const convexUrl = process.env.EXPO_PUBLIC_CONVEX_URL;
 const publishableKey = process.env.EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY;
@@ -91,7 +92,7 @@ function Navigator({ user }: { user: CurrentUser | null }) {
       </Stack.Protected>
       <Stack.Protected guard={isAdmin} redirectTo={start}>
         <Stack.Screen name="bug/[id]" options={{ title: "Bug" }} />
-        <Stack.Screen name="feature/[id]" options={{ title: "Feature-Wunsch" }} />
+        <Stack.Screen name="feature/[id]" options={{ title: t("Feature-Wunsch", "Feature request") }} />
       </Stack.Protected>
     </Stack>
   );
@@ -120,7 +121,7 @@ function Connecting() {
     return () => clearTimeout(timer);
   }, []);
   if (!timedOut) return <Loading />;
-  return <Blocked title="Keine Verbindung" text="Dein Login konnte nicht bestätigt werden. Melde dich bitte neu an." />;
+  return <Blocked title={t("Keine Verbindung", "No connection")} text={t("Dein Login konnte nicht bestätigt werden. Melde dich bitte neu an.", "We couldn't confirm your sign-in. Please sign in again.")} />;
 }
 
 /**
@@ -148,10 +149,10 @@ function ClaimInvite() {
   }, [inviteId, name, lastName, claim]);
 
   if (failed) {
-    return <Blocked title="Das hat nicht geklappt" text="Deine Einladung konnte nicht eingelöst werden. Melde dich bitte neu an." />;
+    return <Blocked title={t("Das hat nicht geklappt", "That didn't work")} text={t("Deine Einladung konnte nicht eingelöst werden. Melde dich bitte neu an.", "Your invitation couldn't be redeemed. Please sign in again.")} />;
   }
   if (invite === null) {
-    return <Blocked title="Kein Zugang" text="Für diesen Account gibt es keine Einladung. Bitte wende dich an einen Admin." />;
+    return <Blocked title={t("Kein Zugang", "No access")} text={t("Für diesen Account gibt es keine Einladung. Bitte wende dich an einen Admin.", "There is no invitation for this account. Please contact an admin.")} />;
   }
   return <Loading />;
 }
@@ -162,7 +163,7 @@ function Blocked({ title, text }: { title: string; text: string }): ReactNode {
     <View style={{ flex: 1, justifyContent: "center", gap: 16, padding: 24, backgroundColor: colors.background }}>
       <Txt variant="title">{title}</Txt>
       <Txt color={colors.secondary}>{text}</Txt>
-      <Button title="Abmelden" onPress={() => void signOut()} />
+      <Button title={t("Abmelden", "Sign out")} onPress={() => void signOut()} />
     </View>
   );
 }

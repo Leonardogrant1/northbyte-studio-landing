@@ -9,8 +9,19 @@ import { clearSavedPushToken, getSavedPushToken } from "@/lib/push";
 import { usePushProblem } from "@/lib/pushProblem";
 import { useSession } from "@/lib/session";
 import { colors } from "@/lib/theme";
+import { t } from "@/lib/i18n";
 
 const ROLES = { admin: "Admin", affiliate: "Affiliate", support: "Support", creator: "Creator" };
+
+const KIND_LABELS = {
+  new_ticket: t("Neue Tickets", "New tickets"),
+  ticket_reply: t("Antworten auf Tickets", "Ticket replies"),
+  new_bug: t("Neue Bugs", "New bugs"),
+  new_feature: t("Neue Feature-Wünsche", "New feature requests"),
+  affiliate_payment: t("Neue Zahlungen", "New payments"),
+  affiliate_trial: t("Neue Testphasen", "New trials"),
+  affiliate_refund: t("Rückerstattungen", "Refunds"),
+};
 
 export default function SettingsScreen() {
   const { user } = useSession();
@@ -41,39 +52,39 @@ export default function SettingsScreen() {
       await signOut();
     } catch (error) {
       setSigningOut(false);
-      Alert.alert("Abmelden fehlgeschlagen", errorMessage(error, "Prüf deine Internetverbindung und versuch es nochmal."));
+      Alert.alert(t("Abmelden fehlgeschlagen", "Sign-out failed"), errorMessage(error, t("Prüf deine Internetverbindung und versuch es nochmal.", "Check your internet connection and try again.")));
     }
   };
 
   return (
     <Screen>
-      <Txt variant="title">Einstellungen</Txt>
+      <Txt variant="title">{t("Einstellungen", "Settings")}</Txt>
 
       {settings && settings.length > 0 && (
         <View style={{ gap: 12 }}>
-          <Txt variant="heading">Benachrichtigungen</Txt>
+          <Txt variant="heading">{t("Benachrichtigungen", "Notifications")}</Txt>
           {pushProblem === "denied" && (
             <Card style={{ padding: 16, gap: 12 }}>
-              <Txt>Mitteilungen sind für diese App ausgeschaltet.</Txt>
-              <Button title="Einstellungen öffnen" onPress={() => void Linking.openSettings()} />
+              <Txt>{t("Mitteilungen sind für diese App ausgeschaltet.", "Notifications are turned off for this app.")}</Txt>
+              <Button title={t("Einstellungen öffnen", "Open settings")} onPress={() => void Linking.openSettings()} />
             </Card>
           )}
           {pushProblem === "unavailable" && (
-            <Txt variant="small" color={colors.yellow}>Dieses Gerät kann gerade keine Pushes empfangen.</Txt>
+            <Txt variant="small" color={colors.yellow}>{t("Dieses Gerät kann gerade keine Pushes empfangen.", "This device can't receive push notifications right now.")}</Txt>
           )}
           <Card>
             {settings.map((setting, index) => (
               <Row
                 key={setting.kind}
                 last={index === settings.length - 1}
-                title={setting.label}
+                title={KIND_LABELS[setting.kind]}
                 right={
                   <Switch
-                    accessibilityLabel={setting.label}
+                    accessibilityLabel={KIND_LABELS[setting.kind]}
                     value={setting.enabled}
                     onValueChange={(enabled) => {
                       setEnabled({ kind: setting.kind, enabled }).catch((error) =>
-                        Alert.alert("Nicht gespeichert", errorMessage(error, "Bitte versuch es nochmal.")),
+                        Alert.alert(t("Nicht gespeichert", "Not saved"), errorMessage(error, t("Bitte versuch es nochmal.", "Please try again."))),
                       );
                     }}
                     trackColor={{ true: colors.accent, false: colors.surface2 }}
@@ -90,7 +101,7 @@ export default function SettingsScreen() {
         <Card>
           <Row title={user.email ?? "–"} subtitle={ROLES[user.type]} last />
         </Card>
-        <Button kind="danger" title="Abmelden" loading={signingOut} onPress={() => void handleSignOut()} />
+        <Button kind="danger" title={t("Abmelden", "Sign out")} loading={signingOut} onPress={() => void handleSignOut()} />
       </View>
     </Screen>
   );

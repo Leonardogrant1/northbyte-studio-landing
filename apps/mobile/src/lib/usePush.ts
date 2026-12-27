@@ -3,6 +3,7 @@ import { AppState, Platform } from "react-native";
 import { useMutation } from "convex/react";
 import { api } from "@backend/api";
 import { getPushToken, type PushResult } from "./push";
+import { language } from "./i18n";
 
 /** Meldet dieses Gerät für Pushes an, beim Start und wenn man aus den Systemeinstellungen zurückkommt. */
 export function usePushRegistration() {
@@ -13,7 +14,7 @@ export function usePushRegistration() {
     try {
       const result = await getPushToken();
       if ("problem" in result) return setProblem(result.problem);
-      await register({ token: result.token, platform: Platform.OS === "ios" ? "ios" : "android" });
+      await register({ token: result.token, platform: Platform.OS === "ios" ? "ios" : "android", language });
       setProblem(null);
     } catch (error) {
       console.warn("[push] Anmeldung fehlgeschlagen:", error);

@@ -5,6 +5,7 @@ import { Card, Empty, Row, Screen, Txt } from "./ui";
 import { formatDateTime } from "@/lib/format";
 import { useSession } from "@/lib/session";
 import { useTeamInbox } from "@/lib/useTeamInbox";
+import { t } from "@/lib/i18n";
 
 export function SupportHome() {
   const { user, appId } = useSession();
@@ -17,9 +18,9 @@ export function SupportHome() {
       <OpenItems />
       {tickets && (
         <View style={{ gap: 12 }}>
-          <Txt variant="heading">Zuletzt reingekommen</Txt>
+          <Txt variant="heading">{t("Zuletzt reingekommen", "Latest")}</Txt>
           {recent.length === 0 ? (
-            <Empty>Alles beantwortet 🎉</Empty>
+            <Empty>{t("Alles beantwortet 🎉", "All caught up 🎉")}</Empty>
           ) : (
             <Card>
               {recent.map((ticket, index) => (

@@ -7,6 +7,7 @@ import { Card, Empty, Loading, Row, Screen, Stat, Txt } from "./ui";
 import { formatInt, formatUsd } from "@/lib/format";
 import { useSession } from "@/lib/session";
 import { colors, fonts } from "@/lib/theme";
+import { t } from "@/lib/i18n";
 
 export function AffiliateOverview() {
   const { environment, appId } = useSession();
@@ -29,17 +30,17 @@ export function AffiliateOverview() {
       ) : (
         <>
           <Card style={{ backgroundColor: colors.hero, padding: 24, gap: 4 }}>
-            <Txt variant="label">Umsatz über Affiliates</Txt>
+            <Txt variant="label">{t("Umsatz über Affiliates", "Affiliate revenue")}</Txt>
             <Txt variant="hero" numberOfLines={1} adjustsFontSizeToFit>{formatUsd(sum("revenue"))}</Txt>
           </Card>
           <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 12 }}>
-            <Stat label="Provisionen" value={formatUsd(earned)} />
-            <Stat label="Netto" value={formatUsd(sum("net"))} />
-            <Stat label="Neue Kunden" value={formatInt(sum("convertedUsers"))} />
-            <Stat label="Verlängerungen" value={formatInt(sum("renewals"))} />
+            <Stat label={t("Provisionen", "Commissions")} value={formatUsd(earned)} />
+            <Stat label={t("Netto", "Net")} value={formatUsd(sum("net"))} />
+            <Stat label={t("Neue Kunden", "New customers")} value={formatInt(sum("convertedUsers"))} />
+            <Stat label={t("Verlängerungen", "Renewals")} value={formatInt(sum("renewals"))} />
           </View>
           {sorted.length === 0 ? (
-            <Empty>Noch keine Affiliates.</Empty>
+            <Empty>{t("Noch keine Affiliates.", "No affiliates yet.")}</Empty>
           ) : (
             <Card>
               {sorted.map((row, index) => (
@@ -47,12 +48,12 @@ export function AffiliateOverview() {
                   key={row.profileId}
                   last={index === sorted.length - 1}
                   title={row.name}
-                  subtitle={`${row.affiliateCode} · ${row.stats.convertedUsers === 1 ? "1 Kunde" : `${formatInt(row.stats.convertedUsers)} Kunden`}${row.isActive ? "" : " · Inaktiv"}`}
+                  subtitle={`${row.affiliateCode} · ${row.stats.convertedUsers === 1 ? t("1 Kunde", "1 customer") : `${formatInt(row.stats.convertedUsers)} ${t("Kunden", "customers")}`}${row.isActive ? "" : t(" · Inaktiv", " · Inactive")}`}
                   right={
                     <View style={{ alignItems: "flex-end", gap: 3 }}>
                       <Txt style={{ fontFamily: fonts.bold, fontVariant: ["tabular-nums"] }}>{formatUsd(row.stats.revenue)}</Txt>
                       {row.stats.earned !== null && (
-                        <Txt variant="small" color={colors.muted}>{formatUsd(row.stats.earned)} Prov.</Txt>
+                        <Txt variant="small" color={colors.muted}>{formatUsd(row.stats.earned)} {t("Prov.", "comm.")}</Txt>
                       )}
                     </View>
                   }

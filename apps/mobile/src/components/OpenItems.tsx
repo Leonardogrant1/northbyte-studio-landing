@@ -5,6 +5,7 @@ import { formatInt } from "@/lib/format";
 import { useSession } from "@/lib/session";
 import { colors } from "@/lib/theme";
 import { useTeamInbox } from "@/lib/useTeamInbox";
+import { t } from "@/lib/i18n";
 
 /** Was gerade auf uns wartet, je nach Rolle und gewählter App. */
 export function OpenItems() {
@@ -12,11 +13,11 @@ export function OpenItems() {
   const router = useRouter();
   const inbox = useTeamInbox(appId);
   const items = [
-    { label: "Tickets zu beantworten", count: inbox.tickets?.length, href: "/tickets" as const },
+    { label: t("Tickets zu beantworten", "Tickets to answer"), count: inbox.tickets?.length, href: "/tickets" as const },
     ...(user.type === "admin"
       ? [
-          { label: "Offene Bugs", count: inbox.bugs?.length, href: "/bugs" as const },
-          { label: "Geplante Features", count: inbox.features?.length, href: "/features" as const },
+          { label: t("Offene Bugs", "Open bugs"), count: inbox.bugs?.length, href: "/bugs" as const },
+          { label: t("Geplante Features", "Planned features"), count: inbox.features?.length, href: "/features" as const },
         ]
       : []),
   ];

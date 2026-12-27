@@ -364,6 +364,8 @@ export default defineSchema({
         userId: v.id("users"),
         token: v.string(),
         platform: v.union(v.literal("ios"), v.literal("android")),
+        // Sprache der App auf diesem Gerät; fehlt bei alten App-Versionen, dann Deutsch
+        language: v.optional(v.union(v.literal("de"), v.literal("en"))),
         updatedAt: v.number(),
     })
         .index("by_user", ["userId"])
