@@ -2,6 +2,8 @@
 
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect } from "react";
+import { useConvexAuth } from "convex/react";
+import { SignOutButton } from "@clerk/nextjs";
 import { useCurrentUser } from "@/hooks/useCurrentUser";
 
 // Routes that only admins can access (matched as prefix)
@@ -40,12 +42,13 @@ export function RoleGuard({ children }: RoleGuardProps) {
     const pathname = usePathname();
     const router = useRouter();
     const user = useCurrentUser();
+    const { isAuthenticated } = useConvexAuth();
 
     useEffect(() => {
         // Wait until user is loaded
         if (user === undefined) return;
 
-        // If no user in DB yet (rare race condition), do nothing — layout already checked Clerk auth
+        // Kein User in der DB: unten wird "Kein Zugang" angezeigt
         if (user === null) return;
 
         if (user.type === "creator" && isCreatorBlockedRoute(pathname, user.aiLabVisible)) {
@@ -65,6 +68,19 @@ export function RoleGuard({ children }: RoleGuardProps) {
     if (user?.type === "creator" && isCreatorBlockedRoute(pathname, user.aiLabVisible)) return null;
     if (user?.type === "affiliate" && !isAffiliateAllowedRoute(pathname)) return null;
     if (user?.type === "support" && !isSupportAllowedRoute(pathname)) return null;
+
+    // Angemeldet, aber nie eingeladen
+    if (isAuthenticated && user === null) {
+        return (
+            <div className="mx-auto max-w-md py-16 text-center">
+                <h1 className="text-2xl font-bold">Kein Zugang</h1>
+                <p className="mt-2 text-secondary">Für diesen Account gibt es keine Einladung. Bitte wende dich an einen Admin.</p>
+                <SignOutButton redirectUrl="/admin/login">
+                    <button className="mt-6 rounded-xl bg-accent px-5 py-3 font-semibold text-background transition-opacity hover:opacity-90">Abmelden</button>
+                </SignOutButton>
+            </div>
+        );
+    }
 
     return <>{children}</>;
 }

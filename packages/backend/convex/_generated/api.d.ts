@@ -60,7 +60,6 @@ import type * as user_invites_mutations from "../user_invites/mutations.js";
 import type * as user_invites_queries from "../user_invites/queries.js";
 import type * as users_mutations from "../users/mutations.js";
 import type * as users_queries from "../users/queries.js";
-import type * as users_webhooks from "../users/webhooks.js";
 import type * as vendors_mutations from "../vendors/mutations.js";
 import type * as vendors_queries from "../vendors/queries.js";
 
@@ -123,7 +122,6 @@ declare const fullApi: ApiFromModules<{
   "user_invites/queries": typeof user_invites_queries;
   "users/mutations": typeof users_mutations;
   "users/queries": typeof users_queries;
-  "users/webhooks": typeof users_webhooks;
   "vendors/mutations": typeof vendors_mutations;
   "vendors/queries": typeof vendors_queries;
 }>;

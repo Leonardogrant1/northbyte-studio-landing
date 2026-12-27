@@ -1,39 +1,8 @@
-import { internalMutation, mutation } from "../_generated/server";
+import { mutation } from "../_generated/server";
 import { v } from "convex/values";
 
-// Called from Clerk webhook — creates user with role.
-// Falls back to "admin" for @northbyte.studio emails (existing accounts migration).
-export const createUser = internalMutation({
-  args: {
-    clerkId: v.string(),
-    email: v.optional(v.string()),
-    type: v.optional(v.union(v.literal("admin"), v.literal("creator"), v.literal("affiliate"), v.literal("support"))),
-  },
-  handler: async (ctx, args) => {
-    const existing = await ctx.db
-      .query("users")
-      .withIndex("by_clerk", (q) => q.eq("clerkId", args.clerkId))
-      .first();
-
-    if (existing) return existing._id;
-
-    // Determine role: explicit type > northbyte fallback > default creator
-    let type: "admin" | "creator" | "affiliate" | "support" = args.type ?? "creator";
-    if (!args.type && args.email?.endsWith("@northbyte.studio")) {
-      type = "admin";
-    }
-
-    const now = Date.now();
-    return await ctx.db.insert("users", {
-      clerkId: args.clerkId,
-      email: args.email,
-      type,
-      createdAt: now,
-      updatedAt: now,
-    });
-  },
-});
-
+// Einziger Weg, einen User anzulegen. Clerk-Accounts ohne Einladung bekommen bewusst keinen
+// Eintrag in users und damit keine Rolle.
 // Called from signup page after Clerk verification completes.
 // Creates (or updates) the user with the role from a valid invite.
 // Marks the invite as used.
@@ -63,7 +32,7 @@ export const createUserFromInvite = mutation({
 
     let userId;
     if (existing) {
-      // Webhook may have already created the user — update their type and name
+      // User exists already (e.g. re-invited with another role) — update type and name
       await ctx.db.patch(existing._id, {
         type: invite.role,
         name: args.name,

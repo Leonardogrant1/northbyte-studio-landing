@@ -1,4 +1,4 @@
-import { query, internalQuery } from "../_generated/server";
+import { query } from "../_generated/server";
 import { v } from "convex/values";
 
 // Public query — no auth required. Used by signup page before user has an account.
@@ -48,20 +48,5 @@ export const getByToken = query({
     if (!invite) return null;
     if (invite.usedAt !== undefined) return null;
     return invite;
-  },
-});
-
-// Internal version — used by the webhook (no auth check needed, called server-side).
-export const getOpenInviteByEmailInternal = internalQuery({
-  args: { email: v.string() },
-  handler: async (ctx, args) => {
-    const invites = await ctx.db
-      .query("user_invites")
-      .withIndex("by_email", (q) => q.eq("email", args.email.toLowerCase()))
-      .collect();
-
-    const open = invites.filter((i) => i.usedAt === undefined);
-    if (open.length === 0) return null;
-    return open.sort((a, b) => b.createdAt - a.createdAt)[0];
   },
 });
