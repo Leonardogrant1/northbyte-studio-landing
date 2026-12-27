@@ -1,4 +1,5 @@
 import { mutation } from "../_generated/server";
+import { internal } from "../_generated/api";
 import { v } from "convex/values";
 import { serverArgs, requireServer } from "../lib/auth";
 import { getCallerAndTicket } from "../tickets/_helpers";
@@ -57,5 +58,9 @@ export const sendFromUser = mutation({
 
     // Auto-switch: user replied → waiting on support
     await ctx.db.patch(ticket._id, { waitingOn: "support", updatedAt: now });
+
+    await ctx.scheduler.runAfter(0, internal.notifications.dispatch.notify, {
+      event: { type: "ticket_reply", ticketId: ticket._id },
+    });
   },
 });

@@ -11,6 +11,8 @@ export interface OverviewResult {
     totalRevenue: number;
     totalProceeds: number;
     appCount: number;
+    /** Aufschlüsselung pro App mit RevenueCat; null = Abruf fehlgeschlagen, fehlt also in den Summen. */
+    apps: { id: string; name: string; revenue: number | null; proceeds: number | null }[];
 }
 
 export async function GET(request: NextRequest) {
@@ -52,7 +54,7 @@ export async function GET(request: NextRequest) {
                 rcKey = decrypt(app.revenueCatApiKeyEncrypted);
             } catch (e) {
                 console.error(`[Analytics] overview: decrypt failed for app "${app.name}"`, e);
-                return null;
+                return { id: app._id, name: app.name, gross: null, proceeds: null };
             }
             const baseParams = `?start_date=${startDate}&end_date=${endDate}&period=day&currency=USD&realtime=false`;
 
@@ -63,34 +65,41 @@ export async function GET(request: NextRequest) {
 
             if (!metricsData) {
                 console.error(`[Analytics] overview: RC revenue call failed for app "${app.name}" (project ${app.revenueCatProjectId}) — siehe [RevenueCat]-Log darüber`);
-                return null;
+                return { id: app._id, name: app.name, gross: null, proceeds: null };
             }
 
             return {
-                gross: metricsData?.summary?.total?.Revenue ?? 0,
-                proceeds: proceedsData?.summary?.total?.Proceeds ?? 0,
+                id: app._id,
+                name: app.name,
+                gross: (metricsData?.summary?.total?.Revenue ?? 0) as number,
+                // null statt 0, damit ein fehlgeschlagener Abruf nicht wie "nichts verdient" aussieht
+                proceeds: proceedsData ? ((proceedsData.summary?.total?.Proceeds ?? 0) as number) : null,
             };
         })
     );
 
-    const validResults = results.filter((r): r is { gross: number; proceeds: number } => r !== null);
-    const totalRevenueUsd = validResults.reduce((sum, r) => sum + r.gross, 0);
-    const totalProceedsUsd = validResults.reduce((sum, r) => sum + r.proceeds, 0);
+    const configured = results.filter((r) => r !== null);
+    const totalRevenueUsd = configured.reduce((sum, r) => sum + (r.gross ?? 0), 0);
+    const totalProceedsUsd = configured.reduce((sum, r) => sum + (r.proceeds ?? 0), 0);
 
-    let totalRevenue = totalRevenueUsd;
-    let totalProceeds = totalProceedsUsd;
+    let rate = 1;
     if (currency !== "USD") {
         const fx = await fetch(`https://api.frankfurter.app/latest?from=USD&to=${currency}`);
         const fxData = await fx.json() as { rates: Record<string, number> };
-        const rate = fxData.rates[currency] ?? 1;
-        totalRevenue = Math.round(totalRevenueUsd * rate * 100) / 100;
-        totalProceeds = Math.round(totalProceedsUsd * rate * 100) / 100;
+        rate = fxData.rates[currency] ?? 1;
     }
+    const convert = (usd: number) => (rate === 1 ? usd : Math.round(usd * rate * 100) / 100);
 
     return NextResponse.json({
         currency,
-        totalRevenue,
-        totalProceeds,
-        appCount: validResults.length,
+        totalRevenue: convert(totalRevenueUsd),
+        totalProceeds: convert(totalProceedsUsd),
+        appCount: configured.filter((r) => r.gross !== null).length,
+        apps: configured.map((r) => ({
+            id: r.id,
+            name: r.name,
+            revenue: r.gross === null ? null : convert(r.gross),
+            proceeds: r.proceeds === null ? null : convert(r.proceeds),
+        })),
     } satisfies OverviewResult);
 }

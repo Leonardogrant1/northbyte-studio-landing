@@ -1,6 +1,6 @@
 import { mutation } from "../_generated/server.js";
 import { v } from "convex/values";
-import { requireAdmin } from "../lib/auth";
+import { getCaller, requireAdmin } from "../lib/auth";
 import { internal } from "../_generated/api.js";
 
 // Create a new bug
@@ -12,13 +12,18 @@ export const create = mutation({
         status: v.string(),
     },
     handler: async (ctx, args) => {
-        return await ctx.db.insert("bugs", {
+        const bugId = await ctx.db.insert("bugs", {
             appId: args.appId,
             title: args.title,
             description: args.description,
             upvotes: 0,
             status: args.status,
         });
+        const caller = await getCaller(ctx);
+        await ctx.scheduler.runAfter(0, internal.notifications.dispatch.notify, {
+            event: { type: "new_bug", bugId, actorId: caller?._id },
+        });
+        return bugId;
     },
 });
 

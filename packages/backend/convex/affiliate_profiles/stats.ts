@@ -28,6 +28,20 @@ export interface AffiliateStats {
 
 type Payment = Doc<"affiliate_referral"> | Doc<"affiliate_renewal">;
 
+/** Provision für eine Zahlung in USD — mit dem Satz, der bei ihr festgehalten wurde. */
+export function commissionForPayment(profile: Doc<"affiliate_profiles">, payment: Payment): number {
+  if (!payment.price) return 0;
+  const amount = payment.commissionAmount ?? profile.commissionAmount;
+  switch (payment.commissionType ?? profile.commissionType) {
+    case "percentage":
+      return (payment.price * (payment.takehomePercentage ?? 1) * amount) / 100;
+    case "fixed":
+      return amount;
+    case "flat":
+      return 0;
+  }
+}
+
 // Gemeinsame Stats-Berechnung für das Affiliate-Dashboard (getMyStats)
 // und die Admin-Übersicht (getAllWithStats), damit beide identisch rechnen.
 export function computeStats(
@@ -77,20 +91,7 @@ export function computeStats(
 
   // Earnings: commission on developer takehome (after store cut), only for non-refunded payments.
   // takehome = price * takehomePercentage (e.g. 58.93 * 0.85 = 50.09 USD)
-  // Jede Zahlung zählt mit dem Satz, der bei ihr festgehalten wurde.
   const typeOf = (p: Payment) => p.commissionType ?? profile.commissionType;
-  const commissionOf = (p: Payment) => {
-    if (!p.price) return 0;
-    const amount = p.commissionAmount ?? profile.commissionAmount;
-    switch (typeOf(p)) {
-      case "percentage":
-        return (p.price * (p.takehomePercentage ?? 1) * amount) / 100;
-      case "fixed":
-        return amount;
-      case "flat":
-        return 0;
-    }
-  };
 
   // Ungefiltert, damit die Anzeige nicht vom gewählten Zeitraum abhängt.
   const hasCommissionHistory =
@@ -98,7 +99,7 @@ export function computeStats(
     allRenewals.some((r) => r.commissionable);
   const earned =
     profile.commissionType !== "flat" || hasCommissionHistory
-      ? payments.reduce((sum, p) => sum + commissionOf(p), 0)
+      ? payments.reduce((sum, p) => sum + commissionForPayment(profile, p), 0)
       : null;
 
   // Business-Sicht: voller Umsatz und Proceeds über dieselben Zahlungen wie earned.

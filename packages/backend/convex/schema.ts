@@ -359,6 +359,27 @@ export default defineSchema({
         .index("by_vendor_invoice", ["vendor_id", "vendor_invoice_id"])
         .index("by_vendor_receipt", ["vendor_id", "vendor_receipt_id"]),
 
+    // Geräte für Push-Benachrichtigungen der Studio-App
+    push_tokens: defineTable({
+        userId: v.id("users"),
+        token: v.string(),
+        platform: v.union(v.literal("ios"), v.literal("android")),
+        updatedAt: v.number(),
+    })
+        .index("by_user", ["userId"])
+        .index("by_token", ["token"]),
+
+    // Nur Abweichungen: Alles, was nicht in disabled steht, ist an
+    notification_settings: defineTable({
+        userId: v.id("users"),
+        disabled: v.array(v.string()),
+    }).index("by_user", ["userId"]),
+
+    notification_throttle: defineTable({
+        key: v.string(),
+        lastAt: v.number(),
+    }).index("by_key", ["key"]),
+
     ticket_counter: defineTable({
         value: v.number(),
     }),

@@ -1,5 +1,6 @@
 import { mutation, MutationCtx } from "../_generated/server";
-import { Doc } from "../_generated/dataModel";
+import { Doc, Id } from "../_generated/dataModel";
+import { internal } from "../_generated/api";
 import { v } from "convex/values";
 import { serverArgs, requireServer } from "../lib/auth";
 
@@ -119,6 +120,15 @@ export const handleUpdate = mutation({
   },
 });
 
+async function notifyPayment(
+  ctx: MutationCtx,
+  type: "affiliate_payment" | "affiliate_refund",
+  payment: Id<"affiliate_referral"> | Id<"affiliate_renewal">,
+  isRenewal: boolean,
+) {
+  await ctx.scheduler.runAfter(0, internal.notifications.dispatch.notify, { event: { type, payment, isRenewal } });
+}
+
 // Aktueller Provisionssatz, wird an der Zahlung festgehalten.
 async function currentCommission(ctx: MutationCtx, referral: Doc<"affiliate_referral">) {
   const profile = await ctx.db.get(referral.affiliateId);
@@ -158,7 +168,7 @@ async function recordRenewal(
   const profile = await ctx.db.get(referral.affiliateId);
   if (!profile) return null;
 
-  await ctx.db.insert("affiliate_renewal", {
+  const renewalId = await ctx.db.insert("affiliate_renewal", {
     referralId: referral._id,
     affiliateId: referral.affiliateId,
     appId: referral.appId,
@@ -172,6 +182,7 @@ async function recordRenewal(
     environment: event.environment,
     createdAt: now,
   });
+  await notifyPayment(ctx, "affiliate_payment", renewalId, true);
   return referral._id;
 }
 
@@ -333,6 +344,9 @@ export const handleRevenueCatEvent = mutation({
         takehomePercentage: args.takehomePercentage,
         environment: args.environment,
       });
+      await ctx.scheduler.runAfter(0, internal.notifications.dispatch.notify, {
+        event: { type: "affiliate_trial", referralId: referral._id },
+      });
     } else if (args.event === "INITIAL_PURCHASE" || args.event === "RESUBSCRIBE") {
       if (referral.convertedAt !== undefined) return await recordRepurchase(ctx, referral, args, now);
       await ctx.db.patch(referral._id, {
@@ -350,6 +364,7 @@ export const handleRevenueCatEvent = mutation({
         takehomePercentage: args.takehomePercentage,
         environment: args.environment,
       });
+      await notifyPayment(ctx, "affiliate_payment", referral._id, false);
     } else if (args.event === "RENEWAL") {
       if (!args.isTrialConversion) return await recordRenewal(ctx, referral, args, now);
       // First real payment after a trial
@@ -369,6 +384,7 @@ export const handleRevenueCatEvent = mutation({
         takehomePercentage: args.takehomePercentage,
         environment: args.environment,
       });
+      await notifyPayment(ctx, "affiliate_payment", referral._id, false);
     } else if (args.event === "CANCELLATION") {
       if (referral.cancelledAt !== undefined) return null; // idempotent
       await ctx.db.patch(referral._id, { status: "cancelled", cancelledAt: now });
@@ -390,6 +406,7 @@ export const handleRevenueCatEvent = mutation({
       if (target === null) return null;
       if (target !== "first_payment") {
         await ctx.db.patch(target._id, { refundedAt: now });
+        await notifyPayment(ctx, "affiliate_refund", target._id, true);
         return referral._id;
       }
       if (referral.refundedAt !== undefined) return null; // idempotent
@@ -398,6 +415,7 @@ export const handleRevenueCatEvent = mutation({
         hasConverted: false, // payment reversed — affiliate not owed commission
         refundedAt: now,
       });
+      await notifyPayment(ctx, "affiliate_refund", referral._id, false);
     } else if (args.event === "REFUND_REVERSED") {
       const target = await findReversedPayment(ctx, referral, args.transactionId);
       if (target === null) return null;

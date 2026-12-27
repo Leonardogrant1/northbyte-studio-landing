@@ -39,8 +39,13 @@ export const getAccessibleApps = query({
             .first();
         if (!caller) throw new Error("Unauthenticated");
 
+        const withLogo = async (app: Doc<"apps">) => ({
+            ...app,
+            logoUrl: app.logoStorageId ? await ctx.storage.getUrl(app.logoStorageId) : null,
+        });
+
         if (caller.type === "admin") {
-            return await ctx.db.query("apps").collect();
+            return await Promise.all((await ctx.db.query("apps").collect()).map(withLogo));
         }
 
         const assignments = await ctx.db
@@ -49,7 +54,9 @@ export const getAccessibleApps = query({
             .collect();
 
         const apps = await Promise.all(assignments.map((a) => ctx.db.get(a.appId)));
-        return apps.filter((a): a is NonNullable<typeof a> => a !== null).map(sanitize);
+        return await Promise.all(
+            apps.filter((a): a is NonNullable<typeof a> => a !== null).map((a) => withLogo(sanitize(a)))
+        );
     },
 });
 

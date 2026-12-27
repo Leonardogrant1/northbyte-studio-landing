@@ -1,6 +1,6 @@
 import { mutation } from "../_generated/server";
 import { v } from "convex/values";
-import { requireAdmin } from "../lib/auth";
+import { getCaller, requireAdmin } from "../lib/auth";
 import { internal } from "../_generated/api";
 
 // Create a new feature
@@ -12,13 +12,18 @@ export const create = mutation({
         status: v.string(),
     },
     handler: async (ctx, args) => {
-        return await ctx.db.insert("features", {
+        const featureId = await ctx.db.insert("features", {
             appId: args.appId,
             title: args.title,
             description: args.description,
             upvotes: 0,
             status: args.status,
         });
+        const caller = await getCaller(ctx);
+        await ctx.scheduler.runAfter(0, internal.notifications.dispatch.notify, {
+            event: { type: "new_feature", featureId, actorId: caller?._id },
+        });
+        return featureId;
     },
 });
 

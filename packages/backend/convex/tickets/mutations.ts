@@ -1,4 +1,5 @@
 import { mutation, internalMutation } from "../_generated/server";
+import { internal } from "../_generated/api";
 import { v } from "convex/values";
 import { serverArgs, requireServer } from "../lib/auth";
 import { getCallerAndTicket } from "./_helpers";
@@ -42,6 +43,10 @@ export const create = mutation({
       assets:         args.assets,
       createdAt:      now,
       updatedAt:      now,
+    });
+
+    await ctx.scheduler.runAfter(0, internal.notifications.dispatch.notify, {
+      event: { type: "new_ticket", ticketId },
     });
 
     return { ticketId, ticketNumber, messageId };

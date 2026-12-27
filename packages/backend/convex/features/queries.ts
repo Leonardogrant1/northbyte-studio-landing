@@ -1,5 +1,6 @@
 import { query, internalQuery } from "../_generated/server";
 import { v } from "convex/values";
+import { requireAdmin } from "../lib/auth";
 
 // Get all features for an app, sorted by upvotes (descending)
 export const getByApp = query({
@@ -82,5 +83,16 @@ export const isSubscribed = query({
             .first();
         
         return subscription !== null;
+    },
+});
+
+// Admin-only — alle Einträge über alle Apps, neueste zuerst (Studio-App)
+export const getAllForAdmin = query({
+    args: {},
+    handler: async (ctx) => {
+        await requireAdmin(ctx);
+        const items = await ctx.db.query("features").order("desc").collect();
+        const names = new Map((await ctx.db.query("apps").collect()).map((app) => [app._id, app.name]));
+        return items.map((item) => ({ ...item, appName: names.get(item.appId) ?? "Unbekannte App" }));
     },
 });

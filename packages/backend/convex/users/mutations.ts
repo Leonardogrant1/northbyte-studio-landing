@@ -162,6 +162,14 @@ export const deleteUser = mutation({
       await ctx.db.patch(account._id, { assignedTo: undefined });
     }
 
+    for (const table of ["push_tokens", "notification_settings"] as const) {
+      const rows = await ctx.db
+        .query(table)
+        .withIndex("by_user", (q) => q.eq("userId", args.userId))
+        .collect();
+      for (const row of rows) await ctx.db.delete(row._id);
+    }
+
     await ctx.db.delete(args.userId);
   },
 });

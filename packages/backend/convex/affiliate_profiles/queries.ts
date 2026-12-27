@@ -1,6 +1,7 @@
 import { query } from "../_generated/server";
 import { v } from "convex/values";
-import { computeStats } from "./stats";
+import { commissionForPayment, computeStats } from "./stats";
+import { getCaller } from "../lib/auth";
 
 // Returns computed stats for the currently authenticated affiliate,
 // filtered by an optional date range (fromMs / toMs = epoch ms on createdAt).
@@ -51,6 +52,53 @@ export const getMyStats = query({
       ...affiliateVisible
     } = computeStats(profile, allReferrals, allRenewals, allLeads, args);
     return affiliateVisible;
+  },
+});
+
+// Letzte Zahlungen des eingeloggten Affiliates mit seiner Provision, neueste zuerst.
+// Bewusst ohne Kaufpreis: Umsatz ist nur für Admins.
+export const getMyPayments = query({
+  args: { environment: v.optional(v.string()), limit: v.optional(v.number()) },
+  handler: async (ctx, args) => {
+    const user = await getCaller(ctx);
+    if (!user) return [];
+    const profile = await ctx.db
+      .query("affiliate_profiles")
+      .withIndex("by_user", (q) => q.eq("userId", user._id))
+      .first();
+    if (!profile) return [];
+
+    const referrals = await ctx.db
+      .query("affiliate_referral")
+      .withIndex("by_affiliate", (q) => q.eq("affiliateId", profile._id))
+      .collect();
+    const renewals = await ctx.db
+      .query("affiliate_renewal")
+      .withIndex("by_affiliate", (q) => q.eq("affiliateId", profile._id))
+      .collect();
+
+    const payments = [
+      ...referrals
+        .filter((r) => r.convertedAt !== undefined && r.hasConverted !== undefined)
+        .map((r) => ({ payment: r, paidAt: r.convertedAt!, isRenewal: false })),
+      ...renewals
+        .filter((r) => r.commissionable)
+        .map((r) => ({ payment: r, paidAt: r.createdAt, isRenewal: true })),
+    ]
+      .filter(({ payment }) => !args.environment || (payment.environment ?? "PRODUCTION") === args.environment)
+      .sort((a, b) => b.paidAt - a.paidAt)
+      .slice(0, Math.min(args.limit ?? 30, 100));
+
+    return await Promise.all(
+      payments.map(async ({ payment, paidAt, isRenewal }) => ({
+        id: payment._id as string,
+        appName: (await ctx.db.get(payment.appId))?.name ?? "Unbekannte App",
+        paidAt,
+        isRenewal,
+        isRefunded: payment.refundedAt !== undefined,
+        commission: commissionForPayment(profile, payment),
+      })),
+    );
   },
 });
 
