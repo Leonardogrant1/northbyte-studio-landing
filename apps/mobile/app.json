@@ -22,7 +22,8 @@
         "backgroundColor": "#021230",
         "foregroundImage": "./assets/android-foreground.png",
         "monochromeImage": "./assets/android-monochrome.png"
-      }
+      },
+      "googleServicesFile": "./google-services.json"
     },
     "plugins": [
       "expo-router",

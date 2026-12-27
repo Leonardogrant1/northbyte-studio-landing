@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "1004242070244",
+    "project_id": "northbyte-studio-3bac7",
+    "storage_bucket": "northbyte-studio-3bac7.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1004242070244:android:948abaf84a2561e715daf1",
+        "android_client_info": {
+          "package_name": "studio.northbyte.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAS7liJGEEFytjDPpBJEHvOzDVcSxixPq8"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
