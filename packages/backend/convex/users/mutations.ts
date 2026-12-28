@@ -1,4 +1,5 @@
 import { mutation } from "../_generated/server";
+import { deleteAffiliateProfile } from "../affiliate_profiles/delete";
 import { v } from "convex/values";
 
 // Einziger Weg, einen User anzulegen. Clerk-Accounts ohne Einladung bekommen bewusst keinen
@@ -111,31 +112,7 @@ export const deleteUser = mutation({
       .withIndex("by_user", (q) => q.eq("userId", args.userId))
       .collect();
     for (const profile of profiles) {
-      const referrals = await ctx.db
-        .query("affiliate_referral")
-        .withIndex("by_affiliate", (q) => q.eq("affiliateId", profile._id))
-        .collect();
-      for (const referral of referrals) {
-        await ctx.db.delete(referral._id);
-      }
-
-      const renewals = await ctx.db
-        .query("affiliate_renewal")
-        .withIndex("by_affiliate", (q) => q.eq("affiliateId", profile._id))
-        .collect();
-      for (const renewal of renewals) {
-        await ctx.db.delete(renewal._id);
-      }
-
-      const leads = await ctx.db
-        .query("affiliate_lead")
-        .withIndex("by_affiliate", (q) => q.eq("affiliateId", profile._id))
-        .collect();
-      for (const lead of leads) {
-        await ctx.db.delete(lead._id);
-      }
-
-      await ctx.db.delete(profile._id);
+      await deleteAffiliateProfile(ctx, profile._id);
     }
 
     const assignments = await ctx.db

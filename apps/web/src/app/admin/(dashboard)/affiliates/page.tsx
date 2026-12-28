@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { useConvexAuth, useQuery, useMutation } from "convex/react";
+import { ConvexError } from "convex/values";
 import { Loader2, Pencil, Plus, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 import { api } from "@repo/backend/convex/_generated/api";
@@ -59,7 +60,7 @@ function CreateFlatDialog({ apps, onClose }: { apps: AppOption[] | undefined; on
             toast.success("Flat-Affiliate angelegt.");
             onClose();
         } catch (err) {
-            toast.error(err instanceof Error ? err.message : "Fehler beim Anlegen.");
+            toast.error(err instanceof ConvexError ? String(err.data) : "Fehler beim Anlegen.");
         } finally {
             setSaving(false);
         }
@@ -173,7 +174,7 @@ function EditAffiliateDialog({ row, apps, onClose }: { row: AffiliateRow; apps: 
             toast.success("Affiliate gespeichert.");
             onClose();
         } catch (err) {
-            toast.error(err instanceof Error ? err.message : "Fehler beim Speichern.");
+            toast.error(err instanceof ConvexError ? String(err.data) : "Fehler beim Speichern.");
         } finally {
             setSaving(false);
         }
@@ -326,12 +327,12 @@ export default function AffiliatesAdminPage() {
     const [editing, setEditing] = useState<AffiliateRow | null>(null);
 
     const handleDelete = async (row: AffiliateRow) => {
-        if (!window.confirm(`Flat-Affiliate "${row.name}" wirklich löschen?`)) return;
+        if (!window.confirm(`Affiliate "${row.name}" (${row.affiliateCode}) endgültig löschen? Alle Referrals, Verlängerungen und Link-Aufrufe werden mitgelöscht.`)) return;
         try {
             await removeStandalone({ profileId: row.profileId });
             toast.success("Flat-Affiliate gelöscht.");
         } catch (err) {
-            toast.error(err instanceof Error ? err.message : "Fehler beim Löschen.");
+            toast.error(err instanceof ConvexError ? String(err.data) : "Fehler beim Löschen.");
         }
     };
 

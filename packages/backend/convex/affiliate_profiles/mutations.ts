@@ -1,6 +1,7 @@
 import { internalMutation, mutation, MutationCtx } from "../_generated/server";
-import { v } from "convex/values";
+import { ConvexError, v } from "convex/values";
 import { Doc } from "../_generated/dataModel";
+import { deleteAffiliateProfile } from "./delete";
 
 async function requireAdmin(ctx: MutationCtx) {
   const identity = await ctx.auth.getUserIdentity();
@@ -20,13 +21,13 @@ async function assertCodeAvailable(ctx: MutationCtx, code: string, excludeProfil
     .query("affiliate_profiles")
     .collect()
     .then((all) => all.some((p) => p.affiliateCode === code && p._id !== excludeProfileId));
-  if (codeInProfiles) throw new Error(`Der Affiliate-Code "${code}" ist bereits vergeben.`);
+  if (codeInProfiles) throw new ConvexError(`Der Affiliate-Code "${code}" ist bereits vergeben.`);
 
   const openInvitesWithCode = await ctx.db
     .query("user_invites")
     .collect()
     .then((all) => all.some((i) => i.affiliateCode === code && i.usedAt === undefined));
-  if (openInvitesWithCode) throw new Error(`Der Affiliate-Code "${code}" ist bereits in einer offenen Einladung vergeben.`);
+  if (openInvitesWithCode) throw new ConvexError(`Der Affiliate-Code "${code}" ist bereits in einer offenen Einladung vergeben.`);
 }
 
 // Schreibt den bisherigen Satz an alle Zahlungen, die noch keinen eigenen haben (vor Einführung
@@ -69,16 +70,16 @@ export const update = mutation({
     await requireAdmin(ctx);
 
     const profile = await ctx.db.get(args.profileId);
-    if (!profile) throw new Error("Affiliate profile not found.");
+    if (!profile) throw new ConvexError("Affiliate-Profil nicht gefunden.");
 
     const code = args.affiliateCode.trim();
-    if (!code) throw new Error("Affiliate-Code darf nicht leer sein.");
+    if (!code) throw new ConvexError("Affiliate-Code darf nicht leer sein.");
     if (code !== profile.affiliateCode) {
       await assertCodeAvailable(ctx, code, args.profileId);
     }
 
     if (args.name !== undefined && !args.name.trim()) {
-      throw new Error("Name darf nicht leer sein.");
+      throw new ConvexError("Name darf nicht leer sein.");
     }
 
     if (args.commissionType !== profile.commissionType || args.commissionAmount !== profile.commissionAmount) {
@@ -109,9 +110,9 @@ export const createStandalone = mutation({
     await requireAdmin(ctx);
 
     const name = args.name.trim();
-    if (!name) throw new Error("Name darf nicht leer sein.");
+    if (!name) throw new ConvexError("Name darf nicht leer sein.");
     const code = args.affiliateCode.trim();
-    if (!code) throw new Error("Affiliate-Code darf nicht leer sein.");
+    if (!code) throw new ConvexError("Affiliate-Code darf nicht leer sein.");
     await assertCodeAvailable(ctx, code);
 
     return await ctx.db.insert("affiliate_profiles", {
@@ -152,19 +153,11 @@ export const removeStandalone = mutation({
     await requireAdmin(ctx);
 
     const profile = await ctx.db.get(args.profileId);
-    if (!profile) throw new Error("Affiliate-Profil nicht gefunden.");
+    if (!profile) throw new ConvexError("Affiliate-Profil nicht gefunden.");
     if (profile.userId !== undefined) {
-      throw new Error("Profile mit verknüpftem User können nicht gelöscht werden — bitte deaktivieren.");
+      throw new ConvexError("Profile mit verknüpftem User können nicht gelöscht werden — bitte deaktivieren.");
     }
 
-    const hasReferrals = await ctx.db
-      .query("affiliate_referral")
-      .withIndex("by_affiliate", (q) => q.eq("affiliateId", args.profileId))
-      .first();
-    if (hasReferrals) {
-      throw new Error("Dieses Profil hat bereits Referrals und kann nicht gelöscht werden — bitte deaktivieren.");
-    }
-
-    await ctx.db.delete(args.profileId);
+    await deleteAffiliateProfile(ctx, args.profileId);
   },
 });

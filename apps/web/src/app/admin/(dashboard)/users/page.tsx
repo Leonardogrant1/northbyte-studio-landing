@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { usePaginatedQuery, useQuery, useMutation, useAction } from "convex/react";
+import { ConvexError } from "convex/values";
 import { Trash2, UserPlus, Loader2, Pencil, X, Paperclip } from "lucide-react";
 import { toast } from "sonner";
 import { api } from "@repo/backend/convex/_generated/api";
@@ -67,7 +68,7 @@ function AffiliateEditModal({ userId, onClose }: AffiliateEditModalProps) {
             toast.success("Affiliate-Profil gespeichert.");
             onClose();
         } catch (err) {
-            toast.error(err instanceof Error ? err.message : "Fehler beim Speichern.");
+            toast.error(err instanceof ConvexError ? String(err.data) : "Fehler beim Speichern.");
         } finally {
             setSaving(false);
         }
