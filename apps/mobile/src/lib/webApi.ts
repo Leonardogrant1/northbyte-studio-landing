@@ -4,7 +4,7 @@ import type { Id } from "@backend/dataModel";
 import Constants from "expo-constants";
 
 /** RevenueCat-Schlüssel liegen nur auf der Website, deshalb kommen die Finanzzahlen von dort. */
-function webUrl() {
+export function webUrl() {
   if (process.env.EXPO_PUBLIC_WEB_URL) return process.env.EXPO_PUBLIC_WEB_URL;
   // Entwicklung: `next dev -p 3100` läuft auf demselben Rechner wie Metro
   const host = __DEV__ ? Constants.expoConfig?.hostUri?.split(":")[0] : undefined;

@@ -14,7 +14,7 @@ import { AppPicker } from "@/components/AppPicker";
 import { Button, Loading, Txt } from "@/components/ui";
 import { Waiting } from "@/components/Waiting";
 import { AffiliateDataProvider } from "@/lib/affiliateData";
-import { isPaymentsUrl } from "@/lib/paymentsUrl";
+import { isAdminPaymentsUrl, isPaymentsUrl } from "@/lib/paymentsUrl";
 import { PushProvider } from "@/lib/pushProblem";
 import { SessionProvider, type CurrentUser } from "@/lib/session";
 import { colors, fonts } from "@/lib/theme";
@@ -111,6 +111,7 @@ function Navigator({ user }: { user: CurrentUser | null }) {
             unstable_headerRightItems: () => [{ type: "custom", element: <AppPicker edgeInset={0} />, hidesSharedBackground: true }],
           }}
         />
+        <Stack.Screen name="payment/[id]" options={{ title: t("Abrechnung", "Statement") }} />
         <Stack.Screen name="bug/[id]" options={{ title: "Bug" }} />
         <Stack.Screen name="feature/[id]" options={{ title: t("Feature-Wunsch", "Feature request") }} />
       </Stack.Protected>
@@ -129,6 +130,7 @@ function OpenFromNotification({ user }: { user: CurrentUser }) {
     if (typeof url !== "string") return;
     if (/^\/(ticket|bug|feature)\/[a-z0-9]+$/i.test(url)) router.push(url as Href);
     else if (url === "/" || url === "/affiliates") router.navigate(url);
+    else if (isAdminPaymentsUrl(url)) router.navigate(user.type === "admin" ? (url as Href) : "/");
     // Admins mit eigenem Affiliate-Profil haben diese Bildschirme nicht
     else if (isPaymentsUrl(url)) router.navigate(user.type === "affiliate" ? (url as Href) : "/");
   }, [response, router, user._id, user.type]);

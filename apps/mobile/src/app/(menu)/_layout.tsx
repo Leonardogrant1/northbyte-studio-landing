@@ -34,6 +34,7 @@ export default function MenuLayout() {
       </Drawer.Protected>
       <Drawer.Protected guard={isAdmin}>
         <Drawer.Screen name="affiliates" options={withAppPicker} />
+        <Drawer.Screen name="payments" />
         <Drawer.Screen name="bugs" options={withAppPicker} />
         <Drawer.Screen name="features" options={withAppPicker} />
       </Drawer.Protected>

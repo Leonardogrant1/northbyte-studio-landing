@@ -1,5 +1,6 @@
 import { memo, useEffect, useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { Card, Txt } from "./ui";
 import {
   appLabel, formatDay, formatEurCents, formatFx, formatPercent, formatUsdCents, itemFigures, itemLabel, vatLines, type StatementDetails, type StatementItem,
@@ -7,11 +8,12 @@ import {
 import { colors, fonts } from "@/lib/theme";
 import { language, t } from "@/lib/i18n";
 
+const FIRST = 5;
 const STEP = 50;
 
-/** Erst 50 Zeilen, nach „Alle anzeigen“ der Rest in Schritten: Hunderte auf einmal würden die App spürbar anhalten. */
+/** Erst wenige Zeilen, nach „Alle anzeigen“ der Rest in Schritten: Hunderte auf einmal würden die App spürbar anhalten. */
 function useVisibleItems(items: StatementItem[]) {
-  const [count, setCount] = useState(STEP);
+  const [count, setCount] = useState(FIRST);
   const [all, setAll] = useState(false);
   const pending = all && count < items.length;
   useEffect(() => {
@@ -19,10 +21,10 @@ function useVisibleItems(items: StatementItem[]) {
     const timer = setTimeout(() => setCount((current) => current + STEP), 16);
     return () => clearTimeout(timer);
   }, [pending, count]);
-  return { visible: items.slice(0, count), showAll: !all && items.length > STEP ? () => setAll(true) : null };
+  return { visible: items.slice(0, count), showAll: !all && items.length > FIRST ? () => setAll(true) : null };
 }
 
-/** Jede Zeile einer Abrechnung und die Summen, die immer alle Zeilen umfassen. Reine Anzeige, gleiche Angaben wie im Web. */
+/** Zuerst die Summen, die immer alle Zeilen umfassen, dann jede Zahlung als kurze Zeile. Reine Anzeige, gleiche Angaben wie im Web. */
 export function StatementBreakdown({ statement }: { statement: StatementDetails }) {
   // Bei fester Provision liefert das Backend keinen Umsatz
   const showRevenue = statement.items.some((item) => item.rateType === "percentage");
@@ -31,45 +33,61 @@ export function StatementBreakdown({ statement }: { statement: StatementDetails 
   return (
     <View style={{ gap: 12 }}>
       <Txt variant="heading" accessibilityRole="header">{t("Aufschlüsselung", "Breakdown")}</Txt>
-      {showRevenue && (
-        <Txt variant="small" color={colors.secondary}>
-          {t(
-            "Umsatz minus Steuern und Store-Gebühr ergibt das Netto. Davon bekommst du deinen Satz als Provision. Steuern und Store-Gebühr sind geschätzt.",
-            "Revenue minus taxes and the store fee gives the net amount. Your commission is your rate applied to it. Taxes and the store fee are estimated.",
-          )}
-        </Txt>
-      )}
-      <Card>
-        {visible.map((item) => <Item key={item.key} item={item} docKind={statement.kind} />)}
-        {showAll && (
-          <Pressable accessibilityRole="button" onPress={showAll} style={({ pressed }) => [styles.block, styles.border, styles.showAll, pressed && { backgroundColor: colors.surface2 }]}>
-            <Txt color={colors.accent} style={{ fontFamily: fonts.semibold, textAlign: "center" }}>
-              {t(`Alle ${statement.items.length} Zeilen anzeigen`, `Show all ${statement.items.length} lines`)}
-            </Txt>
-          </Pressable>
-        )}
-        <View style={[styles.block, { backgroundColor: colors.surface2, gap: 6 }]}>
-          <Line label={t("Provision netto", "Commission, net")} value={formatEurCents(statement.netEurCents, language)} />
-          {vatLines(statement.vat, language).map(({ label, vatCents }) => <Line key={label} label={label} value={formatEurCents(vatCents, language)} />)}
-          <Line strong label={t("Gesamtbetrag", "Total amount")} value={formatEurCents(statement.grossEurCents, language)} />
-        </View>
+      <Card style={[styles.block, { gap: 6 }]}>
+        <Line label={t("Provision netto", "Commission, net")} value={formatEurCents(statement.netEurCents, language)} />
+        {vatLines(statement.vat, language).map(({ label, vatCents }) => <Line key={label} label={label} value={formatEurCents(vatCents, language)} />)}
+        <Line strong label={t("Gesamtbetrag", "Total amount")} value={formatEurCents(statement.grossEurCents, language)} />
       </Card>
       <Txt variant="small" color={colors.secondary}>
         {t("Umgerechnet mit", "Converted at")} {formatFx(statement.fxRate, statement.fxDate, language)}.
         {hasOldRate && t(" Zeilen zu früheren Abrechnungen nutzen den Kurs von damals.", " Lines from earlier statements use the exchange rate of the original statement.")}
       </Txt>
       {statement.kind === "statement" && statement.status !== "cancelled" && <Payout statement={statement} />}
+      {statement.items.length > 0 && (
+        <>
+          <Txt variant="heading" accessibilityRole="header" style={{ marginTop: 12 }}>{t("Zahlungen", "Payments")} ({statement.items.length})</Txt>
+          {showRevenue && (
+            <Txt variant="small" color={colors.secondary}>
+              {t(
+                "Tippe auf eine Zahlung, um die Rechnung zu sehen. Umsatz minus Steuern und Store-Gebühr ergibt das Netto. Davon bekommst du deinen Satz als Provision. Steuern und Store-Gebühr sind geschätzt.",
+                "Tap a payment to see the calculation. Revenue minus taxes and the store fee gives the net amount. Your commission is your rate applied to it. Taxes and the store fee are estimated.",
+              )}
+            </Txt>
+          )}
+          <Card>
+            {visible.map((item, index) => <Item key={item.key} item={item} docKind={statement.kind} last={!showAll && index === statement.items.length - 1} />)}
+            {showAll && (
+              <Pressable accessibilityRole="button" onPress={showAll} style={({ pressed }) => [styles.block, styles.showAll, pressed && { backgroundColor: colors.surface2 }]}>
+                <Txt color={colors.accent} style={{ fontFamily: fonts.semibold, textAlign: "center" }}>
+                  {t(`Alle ${statement.items.length} Zahlungen anzeigen`, `Show all ${statement.items.length} payments`)}
+                </Txt>
+              </Pressable>
+            )}
+          </Card>
+        </>
+      )}
     </View>
   );
 }
 
-const Item = memo(function Item({ item, docKind }: { item: StatementItem; docKind: StatementDetails["kind"] }) {
+const Item = memo(function Item({ item, docKind, last }: { item: StatementItem; docKind: StatementDetails["kind"]; last: boolean }) {
+  const [open, setOpen] = useState(false);
   const figures = itemFigures(item, docKind);
   const usd = (cents: number) => formatUsdCents(cents, language);
   return (
-    <View accessible style={[styles.block, styles.border]}>
+    <Pressable
+      accessible
+      accessibilityRole={figures ? "button" : undefined}
+      accessibilityState={figures ? { expanded: open } : undefined}
+      disabled={!figures}
+      onPress={() => setOpen(!open)}
+      style={({ pressed }) => [styles.block, !last && styles.border, pressed && { backgroundColor: colors.surface2 }]}
+    >
       <View style={styles.line}>
-        <Txt style={{ fontFamily: fonts.semibold, flexShrink: 1 }}>{appLabel(item.appName, language)}</Txt>
+        <View style={styles.name}>
+          <Txt style={{ fontFamily: fonts.semibold, flexShrink: 1 }}>{appLabel(item.appName, language)}</Txt>
+          {figures && <Ionicons name={open ? "chevron-up" : "chevron-down"} size={16} color={colors.muted} />}
+        </View>
         <Txt style={styles.amount}>{formatEurCents(item.eurCents, language)}</Txt>
       </View>
       <View style={styles.line}>
@@ -79,7 +97,7 @@ const Item = memo(function Item({ item, docKind }: { item: StatementItem; docKin
         </Txt>
         <Txt variant="small" color={colors.secondary} style={styles.figure}>{usd(item.usdCents)}</Txt>
       </View>
-      {figures && (
+      {figures && open && (
         <View style={{ marginTop: 6, gap: 2 }}>
           <Line small label={t("Umsatz", "Revenue")} value={usd(figures.revenue)} />
           {figures.tax !== null && figures.fee !== null ? (
@@ -94,7 +112,7 @@ const Item = memo(function Item({ item, docKind }: { item: StatementItem; docKin
           <Line small label={t("Satz", "Rate")} value={formatPercent(item.rateAmount, language)} />
         </View>
       )}
-    </View>
+    </Pressable>
   );
 });
 
@@ -126,6 +144,7 @@ const styles = StyleSheet.create({
   border: { borderBottomWidth: 1, borderBottomColor: colors.border },
   showAll: { minHeight: 50, justifyContent: "center" },
   line: { flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", columnGap: 16 },
+  name: { flexDirection: "row", alignItems: "center", gap: 6, flexShrink: 1 },
   total: { borderTopWidth: 1, borderTopColor: colors.border, paddingTop: 8, marginTop: 2 },
   // Umgebrochen bleibt der Betrag rechts
   amount: { marginLeft: "auto", fontFamily: fonts.bold, fontVariant: ["tabular-nums"] },

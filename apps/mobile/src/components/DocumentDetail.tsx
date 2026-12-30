@@ -1,21 +1,18 @@
-import { useEffect, useMemo, useRef, useState } from "react";
-import { Alert, View } from "react-native";
-import { useConvex, useMutation } from "convex/react";
-import * as WebBrowser from "expo-web-browser";
+import { useEffect, useMemo, useRef } from "react";
+import { View } from "react-native";
+import { useMutation } from "convex/react";
 import { api } from "@backend/api";
 import type { Id } from "@backend/dataModel";
 import { STATUS_COLORS } from "./DocumentList";
 import { EmptyBox, LoadError, LoadingArea } from "./Notice";
+import { PdfButton } from "./PdfButton";
 import { StatementBreakdown } from "./StatementBreakdown";
-import { Button, Card, Screen, Status, Txt } from "./ui";
+import { Card, Screen, Status, Txt } from "./ui";
 import { useAffiliateData } from "@/lib/affiliateData";
 import { describeStatement, formatEurCents, type StatementDetails, type StatementSummary } from "@/lib/statements";
 import { colors } from "@/lib/theme";
-import { useOffline } from "@/lib/useOffline";
 import { useRetryableQueries } from "@/lib/useRetryableQueries";
 import { language, t } from "@/lib/i18n";
-
-const TIMEOUT_MS = 15_000;
 
 /** Eine Gutschrift oder Stornierung mit Aufschlüsselung und PDF. */
 export function DocumentDetail({ id }: { id: string }) {
@@ -91,36 +88,4 @@ function Head({ statement }: { statement: StatementSummary }) {
       )}
     </>
   );
-}
-
-/** Holt den Link erst beim Antippen: Er gilt ohne Anmeldung und soll nirgends liegen bleiben. */
-function PdfButton({ statementId }: { statementId: Id<"affiliate_statement"> }) {
-  const convex = useConvex();
-  const offline = useOffline();
-  const [loading, setLoading] = useState(false);
-
-  const open = async () => {
-    if (offline) {
-      Alert.alert(t("Keine Verbindung", "No connection"), t("Das PDF lässt sich gerade nicht laden.", "The PDF cannot be loaded right now."));
-      return;
-    }
-    setLoading(true);
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    try {
-      const timeout = new Promise<never>((_, reject) => {
-        timer = setTimeout(() => reject(new Error("timeout")), TIMEOUT_MS);
-      });
-      const url = await Promise.race([convex.query(api.affiliate_statements.mine.getPdfUrl, { statementId }), timeout]);
-      if (url) await WebBrowser.openBrowserAsync(url);
-      else Alert.alert(t("Das PDF ist noch nicht fertig", "The PDF is not ready yet"), t("Bitte versuche es später noch einmal.", "Please try again later."));
-    } catch {
-      // Bewusst ohne Log, die Meldung könnte den Link enthalten
-      Alert.alert(t("Das PDF konnte nicht geladen werden", "The PDF could not be loaded"), t("Bitte versuche es noch einmal.", "Please try again."));
-    } finally {
-      clearTimeout(timer);
-      setLoading(false);
-    }
-  };
-
-  return <Button title={t("PDF öffnen", "Open PDF")} loading={loading} onPress={() => void open()} />;
 }

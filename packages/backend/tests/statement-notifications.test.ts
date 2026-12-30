@@ -604,7 +604,7 @@ describe("Bankverbindung geändert", () => {
     await save(IBAN);
     expect(pushes.map((p) => p.to).sort()).toEqual(["admin", "owner"]);
     expect(to("owner")[0]).toMatchObject({ title: "Bankverbindung geändert", data: { url: "/billing" } });
-    expect(to("admin")[0]).toMatchObject({ title: "Bankverbindung geändert · Lena", data: { url: "/affiliates" } });
+    expect(to("admin")[0]).toMatchObject({ title: "Bankverbindung geändert · Lena", data: { url: "/payments" } });
     expect(mails).toHaveLength(1);
   });
 });
@@ -615,7 +615,7 @@ describe("Admins: Lauf und PDF", () => {
     await s.addSale();
     await s.monthlyRun();
     expect(pushes.filter((p) => p.title === "Abrechnungslauf fertig")).toEqual([
-      expect.objectContaining({ to: "admin", body: "1 Abrechnung, 13,59 €. 0 Entwürfe, 0 fehlgeschlagen.", data: { url: "/affiliates" } }),
+      expect.objectContaining({ to: "admin", body: "1 Abrechnung, 13,59 €. 0 Entwürfe, 0 fehlgeschlagen.", data: { url: "/payments" } }),
     ]);
     clear();
     await s.monthlyRun(); // nichts mehr offen
@@ -627,7 +627,7 @@ describe("Admins: Lauf und PDF", () => {
     await s.addSale();
     ecbDown = true;
     await s.monthlyRun();
-    expect(pushes).toEqual([expect.objectContaining({ to: "admin", title: "Abrechnungslauf verschoben", data: { url: "/affiliates" } })]);
+    expect(pushes).toEqual([expect.objectContaining({ to: "admin", title: "Abrechnungslauf verschoben", data: { url: "/payments" } })]);
     for (let i = 1; i <= 3; i++) {
       now.mockReturnValue(RUN_MAR + i * 12 * HOUR);
       await s.elapse(HOUR);
@@ -698,7 +698,7 @@ describe("Admins: Lauf und PDF", () => {
     await s.elapse(5 * MIN);
     expect(pushes).toEqual([]);
     await s.elapse(5 * MIN);
-    expect(pushes).toEqual([expect.objectContaining({ to: "admin", title: "PDF fehlgeschlagen · GS-2027-0001", data: { url: "/affiliates" } })]);
+    expect(pushes).toEqual([expect.objectContaining({ to: "admin", title: "PDF fehlgeschlagen · GS-2027-0001", data: { url: "/payments" } })]);
     expect(mails).toEqual([]);
   });
 });
@@ -947,7 +947,7 @@ describe("Verlorene E-Mails", () => {
     expect(pushes.map((p) => p.title)).not.toContain(FAILED);
     await s.elapse(10 * MIN);
     expect(await errors(s, id)).toEqual([["issued", "unreachable"]]);
-    expect(pushes.filter((p) => p.title === FAILED)).toEqual([expect.objectContaining({ to: "admin", data: { url: "/affiliates" } })]);
+    expect(pushes.filter((p) => p.title === FAILED)).toEqual([expect.objectContaining({ to: "admin", data: { url: "/payments" } })]);
     expect((await s.as("admin").query(adminApi.listOpen, {})).documents[0].hasMailError).toBe(true);
   });
 

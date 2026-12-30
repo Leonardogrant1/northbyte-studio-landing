@@ -196,10 +196,10 @@ async function buildMessages(ctx: MutationCtx, event: NotificationEvent): Promis
   }
 }
 
-// Ziele in der App. Ältere Versionen kennen /payout und /billing nicht und öffnen sich dann nur (OpenFromNotification in _layout.tsx).
+// Ziele in der App. Ältere Versionen kennen /payout, /billing und /payments nicht und öffnen sich dann nur (OpenFromNotification in _layout.tsx).
 const BILLING_URL = "/billing";
 const payoutUrl = (statementId: Id<"affiliate_statement">) => `/payout/${statementId}`;
-const ADMIN_URL = "/affiliates";
+const ADMIN_URL = "/payments";
 
 async function statementMessages(
   ctx: MutationCtx,

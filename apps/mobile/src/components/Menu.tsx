@@ -7,16 +7,18 @@ import { Txt } from "./ui";
 import { useAffiliateData } from "@/lib/affiliateData";
 import { useSession, type CurrentUser } from "@/lib/session";
 import { colors, fonts } from "@/lib/theme";
+import { usePendingPayments } from "@/lib/usePendingPayments";
 import { useTeamInbox } from "@/lib/useTeamInbox";
 import { t } from "@/lib/i18n";
 
-type Path = "/" | "/documents" | "/affiliates" | "/tickets" | "/bugs" | "/features" | "/settings";
+type Path = "/" | "/documents" | "/affiliates" | "/payments" | "/tickets" | "/bugs" | "/features" | "/settings";
 type Role = CurrentUser["type"];
 
 const ITEMS: { path: Path; label: string; icon: ComponentProps<typeof Ionicons>["name"]; roles?: Role[] }[] = [
   { path: "/", label: t("Übersicht", "Overview"), icon: "home" },
   { path: "/documents", label: t("Dokumente", "Documents"), icon: "document-text", roles: ["affiliate"] },
   { path: "/affiliates", label: "Affiliates", icon: "stats-chart", roles: ["admin"] },
+  { path: "/payments", label: "Payments", icon: "card", roles: ["admin"] },
   { path: "/tickets", label: "Tickets", icon: "chatbubbles", roles: ["admin", "support"] },
   { path: "/bugs", label: "Bugs", icon: "bug", roles: ["admin"] },
   { path: "/features", label: "Features", icon: "bulb", roles: ["admin"] },
@@ -30,11 +32,13 @@ export function Menu({ onClose }: { onClose: () => void }) {
   const pathname = usePathname();
   const insets = useSafeAreaInsets();
   const inbox = useTeamInbox(null);
+  const pendingPayments = usePendingPayments();
   const { newDocuments, dataMissing } = useAffiliateData();
   const badges: Partial<Record<Path, number>> = {
     "/tickets": inbox.tickets?.length,
     "/bugs": inbox.bugs?.length,
     "/documents": newDocuments,
+    "/payments": pendingPayments,
   };
 
   return (
