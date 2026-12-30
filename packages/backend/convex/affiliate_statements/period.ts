@@ -60,3 +60,17 @@ export function duePeriod(nowMs: number): { year: number; month: number; startMs
   }
   return { year, month, startMs: monthStartMs(year, month), endMs: monthStartMs(year, month + 1) };
 }
+
+/**
+ * Einmalige Ausnahme nach altem Vertrag: Diese Affiliates bekommen ihre Verkäufe aus Januar 2027 schon im Februar abgerechnet.
+ * Ab März gilt für sie dasselbe wie für alle, die Verkäufe aus Februar kommen also am 1. April.
+ */
+const EARLY_CODES: readonly string[] = ["AP10", "BARON47"];
+export const isEarly = (affiliateCode: string, nowMs: number) =>
+  EARLY_CODES.includes(affiliateCode) && nowMs >= monthStartMs(2027, 2) && nowMs < monthStartMs(2027, 3);
+
+/** Fälliger Zeitraum eines bestimmten Affiliates. */
+export const duePeriodFor = (affiliateCode: string, nowMs: number): ReturnType<typeof duePeriod> =>
+  isEarly(affiliateCode, nowMs)
+    ? { year: 2027, month: 1, startMs: monthStartMs(2027, 1), endMs: monthStartMs(2027, 2) }
+    : duePeriod(nowMs);

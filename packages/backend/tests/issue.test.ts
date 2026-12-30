@@ -514,6 +514,95 @@ describe("monthlyRun", () => {
   });
 });
 
+describe("earlyRun: Januar 2027 schon im Februar, nur für AP10 und BARON47", () => {
+  const RUN_FEB = at("2027-02-01T05:00Z");
+  async function early(withBilling = true) {
+    const s = await setup();
+    const ap10 = await s.addProfile("AP10", withBilling);
+    const baron = await s.addProfile("BARON47");
+    for (const affiliateId of [s.profileId, ap10, baron]) {
+      await s.addSale(JAN_SALE, { affiliateId });
+      await s.addSale(FEB_SALE, { affiliateId });
+    }
+    now.mockReturnValue(RUN_FEB);
+    const of = async (id: Id<"affiliate_profiles">) => (await s.statements()).filter((x) => x.affiliateId === id);
+    return { ...s, ap10, baron, of };
+  }
+
+  test("Crons am 1. Februar um 05:00 und 11:00 UTC", () => {
+    expect(JSON.parse((crons as any).export())).toMatchObject({
+      "affiliate statements early": { schedule: { type: "cron", cron: "0 5 1 2 *" }, name: "affiliate_statements/run:earlyRun" },
+      "affiliate statements early repeat": { schedule: { type: "cron", cron: "0 11 1 2 *" }, name: "affiliate_statements/run:earlyRun" },
+    });
+  });
+
+  test("nur die beiden und nur Januar; zweimal laufen stellt nichts doppelt aus", async () => {
+    const s = await early();
+    expect(await s.t.action(run.earlyRun, {})).toMatchObject({ issued: 2, drafts: 0, failed: 0, grossEurCents: 2 * 1359 });
+    now.mockReturnValue(RUN_FEB + 6 * HOUR);
+    expect(await s.t.action(run.earlyRun, {})).toMatchObject({ issued: 0, drafts: 0 });
+    for (const id of [s.ap10, s.baron]) expect(await s.of(id)).toMatchObject([{ status: "pending", periodYear: 2027, periodMonth: 1, grossEurCents: 1359 }]);
+    expect(await s.of(s.profileId)).toEqual([]);
+    // Zählt nicht als Lauf für Januar
+    expect(await s.t.run((ctx) => ctx.db.query("affiliate_statement_run").collect())).toEqual([]);
+  });
+
+  test("danach wie alle: im März nichts Neues, im April der Februar", async () => {
+    const s = await early();
+    await s.t.action(run.earlyRun, {});
+    now.mockReturnValue(RUN_MAR);
+    expect(await s.t.action(run.monthlyRun, {})).toMatchObject({ issued: 1 }); // nur der andere Affiliate
+    expect(await s.of(s.ap10)).toHaveLength(1);
+    now.mockReturnValue(RUN_APR);
+    expect(await s.t.action(run.monthlyRun, {})).toMatchObject({ issued: 3 });
+    expect((await s.of(s.ap10)).map((x) => x.periodMonth)).toEqual([1, 2]);
+  });
+
+  test("Erstattung nach der frühen Auszahlung wird mit dem Februar verrechnet", async () => {
+    const s = await early();
+    await s.addSale(FEB_SALE, { affiliateId: s.ap10 });
+    await s.t.action(run.earlyRun, {});
+    const sale = (await s.t.run((ctx) => ctx.db.query("affiliate_referral").collect())).find((r) => r.affiliateId === s.ap10 && r.convertedAt === JAN_SALE)!;
+    now.mockReturnValue(at("2027-02-15T10:00Z"));
+    await s.refund(sale._id);
+    now.mockReturnValue(RUN_APR);
+    await s.t.action(run.monthlyRun, {});
+    expect((await s.of(s.ap10)).map((x) => x.usdCents)).toEqual([1428, 2 * 1428 - 1428]);
+  });
+
+  test("fehlende Daten: Entwurf, der noch im Februar für Januar ausgestellt wird", async () => {
+    const s = await early(false);
+    expect(await s.t.action(run.earlyRun, {})).toMatchObject({ issued: 1, drafts: 1 });
+    now.mockReturnValue(at("2027-02-10T12:00Z"));
+    await s.setBilling(s.ap10, {});
+    expect(await s.t.action(run.issueForAffiliate, { profileId: s.ap10 })).toMatchObject({ issued: 1 });
+    expect(await s.of(s.ap10)).toMatchObject([{ status: "pending", periodMonth: 1, grossEurCents: 1359 }]);
+  });
+
+  test("Kurs nicht abrufbar: beide werden eine Stunde später ausgestellt", async () => {
+    const s = await early();
+    fetchMock.mockImplementation(async () => new Response("", { status: 503 }));
+    expect(await s.t.action(run.earlyRun, {})).toBeNull();
+    expect((await s.jobs()).map((j) => j.args[0])).toEqual([s.ap10, s.baron].map((profileId) => ({ profileId, reissue: true, retry: true })));
+    fetchMock.mockImplementation(async () => new Response(ecbXml));
+    now.mockReturnValue(RUN_FEB + HOUR);
+    vi.advanceTimersByTime(HOUR);
+    await s.t.finishInProgressScheduledFunctions();
+    expect(await s.of(s.ap10)).toMatchObject([{ status: "pending", periodMonth: 1 }]);
+    expect(await s.of(s.baron)).toMatchObject([{ status: "pending", periodMonth: 1 }]);
+  });
+
+  test("außerhalb des Februars 2027 passiert nichts, auch nicht ein Jahr später", async () => {
+    const s = await early();
+    for (const ms of [at("2027-01-31T22:59Z"), at("2027-02-28T23:00Z"), at("2028-02-01T05:00Z")]) {
+      now.mockReturnValue(ms);
+      expect(await s.t.action(run.earlyRun, {})).toBeNull();
+    }
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(await s.statements()).toEqual([]);
+  });
+});
+
 describe("issueForAffiliate", () => {
   test("ohne Entwurf und ohne reissue passiert nichts", async () => {
     const s = await setup();
