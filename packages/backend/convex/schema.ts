@@ -71,7 +71,10 @@ export default defineSchema({
             v.literal("MAC_APP_STORE"),
             v.literal("PROMOTIONAL"),
         )),
-        takehomePercentage: v.optional(v.number()), // e.g. 0.85 — developer's share after store cut
+        takehomePercentage: v.optional(v.number()), // e.g. 0.85 — nur nach Store-Gebühr, ohne Steuerabzug; Fallback für alte Zahlungen
+        // Geschätzte Anteile am Preis laut RevenueCat, z.B. 0.16 Mehrwertsteuer und 0.126 Store-Gebühr
+        taxPercentage: v.optional(v.number()),
+        storeCommissionPercentage: v.optional(v.number()),
         // Provisionssatz zum Zeitpunkt der Zahlung; fehlt er, gilt der aktuelle Satz des Profils
         commissionType: v.optional(v.union(v.literal("percentage"), v.literal("fixed"), v.literal("flat"))),
         commissionAmount: v.optional(v.number()),
@@ -105,6 +108,8 @@ export default defineSchema({
         productId: v.optional(v.string()),
         price: v.number(),                          // USD
         takehomePercentage: v.optional(v.number()),
+        taxPercentage: v.optional(v.number()),
+        storeCommissionPercentage: v.optional(v.number()),
         environment: v.optional(v.union(
             v.literal("PRODUCTION"),
             v.literal("SANDBOX"),

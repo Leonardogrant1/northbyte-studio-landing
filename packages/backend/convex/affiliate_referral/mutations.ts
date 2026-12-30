@@ -145,6 +145,8 @@ async function recordRenewal(
     price?: number;
     productId?: string;
     takehomePercentage?: number;
+    taxPercentage?: number;
+    storeCommissionPercentage?: number;
     environment?: "PRODUCTION" | "SANDBOX";
   },
   now: number,
@@ -179,6 +181,8 @@ async function recordRenewal(
     productId: event.productId,
     price: event.price,
     takehomePercentage: event.takehomePercentage,
+    taxPercentage: event.taxPercentage,
+    storeCommissionPercentage: event.storeCommissionPercentage,
     environment: event.environment,
     createdAt: now,
   });
@@ -288,7 +292,9 @@ export const handleRevenueCatEvent = mutation({
       v.literal("MAC_APP_STORE"),
       v.literal("PROMOTIONAL"),
     )),
-    takehomePercentage: v.optional(v.number()), // developer's share after store cut (e.g. 0.85)
+    takehomePercentage: v.optional(v.number()), // developer's share after store cut (e.g. 0.85), before taxes
+    taxPercentage: v.optional(v.number()),
+    storeCommissionPercentage: v.optional(v.number()),
     environment: v.optional(v.union(
       v.literal("PRODUCTION"),
       v.literal("SANDBOX"),
@@ -342,6 +348,8 @@ export const handleRevenueCatEvent = mutation({
         countryCode: args.countryCode,
         store: args.store,
         takehomePercentage: args.takehomePercentage,
+        taxPercentage: args.taxPercentage,
+        storeCommissionPercentage: args.storeCommissionPercentage,
         environment: args.environment,
       });
       await ctx.scheduler.runAfter(0, internal.notifications.dispatch.notify, {
@@ -362,6 +370,8 @@ export const handleRevenueCatEvent = mutation({
         countryCode: args.countryCode,
         store: args.store,
         takehomePercentage: args.takehomePercentage,
+        taxPercentage: args.taxPercentage,
+        storeCommissionPercentage: args.storeCommissionPercentage,
         environment: args.environment,
       });
       await notifyPayment(ctx, "affiliate_payment", referral._id, false);
@@ -382,6 +392,8 @@ export const handleRevenueCatEvent = mutation({
         countryCode: args.countryCode,
         store: args.store,
         takehomePercentage: args.takehomePercentage,
+        taxPercentage: args.taxPercentage,
+        storeCommissionPercentage: args.storeCommissionPercentage,
         environment: args.environment,
       });
       await notifyPayment(ctx, "affiliate_payment", referral._id, false);

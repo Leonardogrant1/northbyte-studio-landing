@@ -10,7 +10,7 @@ export interface StatsFilter {
 export interface AffiliateStats {
   earned: number | null; // null bei "flat" ohne frühere Provisionen
   revenue: number;       // voller Umsatz (Summe price) über erste Zahlungen und provisionsberechtigte Verlängerungen — nur Admin-Sicht
-  proceeds: number;      // Umsatz nach Store-Abzug (price * takehomePercentage) — nur Admin-Sicht
+  proceeds: number;      // Umsatz nach Mehrwertsteuer und Store-Gebühr (proceedsForPayment) — nur Admin-Sicht
   net: number;           // Proceeds minus Affiliate-Cut (bei "flat" zusätzlich minus Deal-Betrag, kann negativ sein) — nur Admin-Sicht
   linkViews: number;     // Landing-Page-Views über /c/[code] (Summe viewCount aller Leads)
   storeClicks: number;   // Sessions, die danach Richtung App/Play Store gegangen sind
@@ -28,13 +28,24 @@ export interface AffiliateStats {
 
 type Payment = Doc<"affiliate_referral"> | Doc<"affiliate_renewal">;
 
+/** Was von einer Zahlung nach Mehrwertsteuer und Store-Gebühr ankommt, in USD (Schätzung von RevenueCat). */
+export function proceedsForPayment(payment: Payment): number {
+  const price = payment.price ?? 0;
+  const { taxPercentage, storeCommissionPercentage } = payment;
+  if (taxPercentage !== undefined && storeCommissionPercentage !== undefined) {
+    return price * (1 - taxPercentage - storeCommissionPercentage);
+  }
+  // Ältere Zahlungen: nur die Store-Gebühr ist bekannt
+  return price * (payment.takehomePercentage ?? 1);
+}
+
 /** Provision für eine Zahlung in USD — mit dem Satz, der bei ihr festgehalten wurde. */
 export function commissionForPayment(profile: Doc<"affiliate_profiles">, payment: Payment): number {
   if (!payment.price) return 0;
   const amount = payment.commissionAmount ?? profile.commissionAmount;
   switch (payment.commissionType ?? profile.commissionType) {
     case "percentage":
-      return (payment.price * (payment.takehomePercentage ?? 1) * amount) / 100;
+      return (proceedsForPayment(payment) * amount) / 100;
     case "fixed":
       return amount;
     case "flat":
@@ -89,8 +100,7 @@ export function computeStats(
 
   const payments = [...earnedReferrals, ...renewals];
 
-  // Earnings: commission on developer takehome (after store cut), only for non-refunded payments.
-  // takehome = price * takehomePercentage (e.g. 58.93 * 0.85 = 50.09 USD)
+  // Earnings: commission on proceeds (after VAT and store cut), only for non-refunded payments.
   const typeOf = (p: Payment) => p.commissionType ?? profile.commissionType;
 
   // Ungefiltert, damit die Anzeige nicht vom gewählten Zeitraum abhängt.
@@ -104,10 +114,7 @@ export function computeStats(
 
   // Business-Sicht: voller Umsatz und Proceeds über dieselben Zahlungen wie earned.
   const revenue = payments.reduce((sum, r) => sum + (r.price ?? 0), 0);
-  const proceeds = payments.reduce(
-    (sum, r) => sum + (r.price ?? 0) * (r.takehomePercentage ?? 1),
-    0,
-  );
+  const proceeds = payments.reduce((sum, r) => sum + proceedsForPayment(r), 0);
   const dealAmount = profile.commissionType === "flat" ? profile.commissionAmount : 0;
   const net = proceeds - (earned ?? 0) - dealAmount;
 

@@ -34,6 +34,8 @@ type RevenueCatEvent = {
   country_code?: string;
   store?: RCStore;
   takehome_percentage?: number;
+  tax_percentage?: number | null;
+  commission_percentage?: number | null;
   environment?: RCEnvironment;
 };
 
@@ -90,6 +92,9 @@ export async function POST(request: NextRequest) {
       countryCode: event.country_code,
       store: event.store,
       takehomePercentage: event.takehome_percentage,
+      // null = RevenueCat kennt den Wert nicht
+      taxPercentage: event.tax_percentage ?? undefined,
+      storeCommissionPercentage: event.commission_percentage ?? undefined,
       environment: event.environment,
     });
 
