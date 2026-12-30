@@ -8,6 +8,7 @@ import { toast } from "sonner";
 import { api } from "@repo/backend/convex/_generated/api";
 import { Id } from "@repo/backend/convex/_generated/dataModel";
 import { useCurrentUser } from "@/hooks/useCurrentUser";
+import { convexErrorText } from "@/lib/convex/error-text";
 import { UserAttachmentsModal } from "@/components/admin/UserAttachmentsModal";
 import { AppChipSelector } from "@/components/admin/AppChipSelector";
 import { RenewalToggle } from "@/components/admin/RenewalToggle";
@@ -54,6 +55,8 @@ function AffiliateEditModal({ userId, onClose }: AffiliateEditModalProps) {
     const handleSave = async (e: React.FormEvent) => {
         e.preventDefault();
         if (!profile || code === null || commissionType === null || commissionAmount === null || isActive === null) return;
+        // Nur beim Wechsel aktiv -> inaktiv nachfragen
+        if (profile.isActive && !isActive && !window.confirm("Affiliate deaktivieren? Danach bringen auch Verlängerungen bestehender Kunden keine Provision mehr. Bereits verdiente Provisionen bleiben erhalten.")) return;
         setSaving(true);
         try {
             await updateProfile({
@@ -481,6 +484,7 @@ export default function UsersPage() {
     const invites = useQuery(api.user_invites.queries.getAll, isAdmin ? {} : "skip");
     const createAndSend = useAction(api.user_invites.actions.createAndSend);
     const removeInvite = useMutation(api.user_invites.mutations.remove);
+    const setInviteRenewals = useMutation(api.user_invites.mutations.setCommissionOnRenewals);
 
     const allApps = useQuery(api.apps.queries.getAll, isAdmin ? {} : "skip");
     const attachmentCounts = useQuery(api.user_attachments.queries.getCountsByUser, isAdmin ? {} : "skip");
@@ -492,6 +496,10 @@ export default function UsersPage() {
     const [inviteCommissionAmount, setInviteCommissionAmount] = useState("10");
     const [inviteAppIds, setInviteAppIds] = useState<Set<string>>(new Set());
     const [inviteAiLabVisible, setInviteAiLabVisible] = useState(false);
+    const [inviteOnRenewals, setInviteOnRenewals] = useState(false);
+    // Einladungen, deren Verlängerungs-Schalter gerade speichert, und Fehler je Einladung
+    const [renewalSaving, setRenewalSaving] = useState<Set<string>>(new Set());
+    const [renewalError, setRenewalError] = useState<Record<string, string>>({});
     const [loading, setLoading] = useState(false);
 
     const [editingUserId, setEditingUserId] = useState<Id<"users"> | null>(null);
@@ -511,6 +519,7 @@ export default function UsersPage() {
                 commissionAmount: inviteRole === "affiliate" ? parseFloat(inviteCommissionAmount) : undefined,
                 appIds: inviteAppIds.size > 0 ? ([...inviteAppIds] as Id<"apps">[]) : undefined,
                 aiLabVisible: inviteRole === "creator" ? inviteAiLabVisible : undefined,
+                commissionOnRenewals: inviteRole === "affiliate" ? inviteOnRenewals : undefined,
             });
             setInviteEmail("");
             setInviteAffiliateCode("");
@@ -518,15 +527,38 @@ export default function UsersPage() {
             setInviteCommissionType("percentage");
             setInviteAppIds(new Set());
             setInviteAiLabVisible(false);
+            setInviteOnRenewals(false);
             if (result.emailSent) {
                 toast.success(`Einladung an ${inviteEmail} gesendet.`);
             } else {
                 toast.success(`Einladung für ${inviteEmail} erstellt. (E-Mail konnte nicht gesendet werden.)`);
             }
         } catch (err) {
-            toast.error(err instanceof Error ? err.message : "Fehler beim Einladen.");
+            toast.error(convexErrorText(err) ?? (err instanceof Error ? err.message : "Fehler beim Einladen."));
         } finally {
             setLoading(false);
+        }
+    };
+
+    const handleToggleRenewals = async (inviteId: Id<"user_invites">, value: boolean) => {
+        setRenewalError((prev) => {
+            const { [inviteId]: _weg, ...rest } = prev;
+            return rest;
+        });
+        setRenewalSaving((prev) => new Set(prev).add(inviteId));
+        try {
+            await setInviteRenewals({ inviteId, commissionOnRenewals: value });
+        } catch (err) {
+            setRenewalError((prev) => ({
+                ...prev,
+                [inviteId]: convexErrorText(err) ?? (err instanceof Error ? err.message : "Speichern fehlgeschlagen."),
+            }));
+        } finally {
+            setRenewalSaving((prev) => {
+                const next = new Set(prev);
+                next.delete(inviteId);
+                return next;
+            });
         }
     };
 
@@ -575,6 +607,8 @@ export default function UsersPage() {
                                 setInviteCommissionType("percentage");
                                 setInviteAppIds(new Set());
                                 setInviteAiLabVisible(false);
+                                // Kein verstecktes true in eine Nicht-Affiliate-Einladung mitnehmen
+                                setInviteOnRenewals(false);
                             }}
                             disabled={loading}
                             className="bg-surface2 border border-border rounded-xl px-4 py-3 text-primary focus:outline-none focus:border-accent transition-all disabled:opacity-50"
@@ -681,6 +715,10 @@ export default function UsersPage() {
                             />
                         </div>
                     )}
+
+                    {inviteRole === "affiliate" && (
+                        <RenewalToggle checked={inviteOnRenewals} onChange={setInviteOnRenewals} disabled={loading} />
+                    )}
                 </form>
             </section>
 
@@ -712,6 +750,7 @@ export default function UsersPage() {
                                         commissionAmount?: number;
                                         appIds?: Id<"apps">[];
                                         aiLabVisible?: boolean;
+                                        commissionOnRenewals?: boolean;
                                         createdAt: number;
                                     }) => (
                                         <tr key={invite._id} className="border-b border-border last:border-0 hover:bg-surface2/20 transition-colors">
@@ -737,6 +776,29 @@ export default function UsersPage() {
                                                             ? `${invite.commissionAmount}%`
                                                             : `$${invite.commissionAmount}`}
                                                     </span>
+                                                )}
+                                                {invite.role === "affiliate" && (
+                                                    <div className="mt-2">
+                                                        <div className="flex items-center gap-2">
+                                                            <button
+                                                                type="button"
+                                                                role="switch"
+                                                                aria-checked={invite.commissionOnRenewals === true}
+                                                                aria-label={`Provision auf Verlängerungen für ${invite.email}`}
+                                                                onClick={() => handleToggleRenewals(invite._id, invite.commissionOnRenewals !== true)}
+                                                                disabled={renewalSaving.has(invite._id)}
+                                                                className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors disabled:opacity-50 ${invite.commissionOnRenewals === true ? "bg-accent" : "bg-border"}`}
+                                                            >
+                                                                <span className={`inline-block h-4 w-4 rounded-full bg-white shadow transition-transform ${invite.commissionOnRenewals === true ? "translate-x-6" : "translate-x-1"}`} />
+                                                            </button>
+                                                            <span className="text-xs text-secondary">
+                                                                {invite.commissionOnRenewals === true ? "Auch auf Verlängerungen" : "Nur erste Zahlung"}
+                                                            </span>
+                                                        </div>
+                                                        {renewalError[invite._id] && (
+                                                            <p role="alert" className="mt-1 text-xs text-red-400 break-words">{renewalError[invite._id]}</p>
+                                                        )}
+                                                    </div>
                                                 )}
                                                 {invite.appIds && invite.appIds.length > 0 && (
                                                     <div className="flex flex-wrap gap-1 mt-1">

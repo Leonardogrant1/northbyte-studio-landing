@@ -1,5 +1,6 @@
 import { mutation } from "../_generated/server";
-import { v } from "convex/values";
+import { ConvexError, v } from "convex/values";
+import { requireAdmin } from "../lib/auth";
 
 // Admin-only — create a new invite.
 export const create = mutation({
@@ -12,6 +13,7 @@ export const create = mutation({
     commissionAmount: v.optional(v.number()),
     appIds: v.optional(v.array(v.id("apps"))),
     aiLabVisible: v.optional(v.boolean()),
+    commissionOnRenewals: v.optional(v.boolean()),
   },
   handler: async (ctx, args) => {
     const identity = await ctx.auth.getUserIdentity();
@@ -25,6 +27,19 @@ export const create = mutation({
 
     if (args.role === "affiliate" && !args.affiliateCode) {
       throw new Error("Ein Affiliate-Code ist für Affiliate-Einladungen erforderlich.");
+    }
+
+    // Pro Person höchstens ein Affiliate-Profil. E-Mails kommen von Clerk und können Großbuchstaben enthalten.
+    if (args.role === "affiliate") {
+      const email = args.email.trim().toLowerCase();
+      const users = (await ctx.db.query("users").collect()).filter((u) => u.email?.trim().toLowerCase() === email);
+      for (const user of users) {
+        const profile = await ctx.db
+          .query("affiliate_profiles")
+          .withIndex("by_user", (q) => q.eq("userId", user._id))
+          .first();
+        if (profile) throw new ConvexError("Diese Person hat schon ein Affiliate-Profil. Bitte dort bearbeiten.");
+      }
     }
 
     // Check if affiliate code is already taken (in profiles or in open invites)
@@ -61,6 +76,8 @@ export const create = mutation({
       commissionAmount: args.commissionAmount,
       appIds: args.appIds,
       aiLabVisible: args.aiLabVisible,
+      // Nur bei Affiliate-Einladungen sinnvoll; sonst nie speichern
+      commissionOnRenewals: args.role === "affiliate" ? args.commissionOnRenewals : undefined,
     });
   },
 });
@@ -82,5 +99,21 @@ export const remove = mutation({
     if (!invite) throw new Error("Einladung nicht gefunden.");
 
     await ctx.db.delete(args.inviteId);
+  },
+});
+
+// Admin-only — Provision auf Verlängerungen einer offenen Affiliate-Einladung umstellen.
+// Keine neue Einladung und keine neue E-Mail nötig.
+export const setCommissionOnRenewals = mutation({
+  args: { inviteId: v.id("user_invites"), commissionOnRenewals: v.boolean() },
+  handler: async (ctx, args) => {
+    await requireAdmin(ctx);
+
+    const invite = await ctx.db.get(args.inviteId);
+    if (!invite) throw new ConvexError("Einladung nicht gefunden.");
+    if (invite.usedAt !== undefined) throw new ConvexError("Die Einladung wurde bereits angenommen.");
+    if (invite.role !== "affiliate") throw new ConvexError("Nur Affiliate-Einladungen haben diese Einstellung.");
+
+    await ctx.db.patch(args.inviteId, { commissionOnRenewals: args.commissionOnRenewals });
   },
 });

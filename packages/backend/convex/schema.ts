@@ -4,6 +4,50 @@ import { v } from "convex/values";
 // NOTE: Existing users documents without a `type` field must be backfilled
 // via the Convex dashboard to `type: "admin"` before deployment.
 
+// Felder von BillingInput (affiliate_billing/validate.ts), genutzt von Tabelle und Mutations-Argumenten
+export const billingFields = {
+    name: v.string(),
+    street: v.string(),
+    zip: v.string(),
+    city: v.string(),
+    country: v.string(), // ISO-2
+    taxStatus: v.union(
+        v.literal("regular"),
+        v.literal("small_business"),
+        v.literal("foreign_business"),
+        v.literal("private"),
+    ),
+    taxNumber: v.optional(v.string()),
+    vatId: v.optional(v.string()),
+    noVatId: v.optional(v.boolean()),
+    payoutMethod: v.union(v.literal("iban"), v.literal("paypal")),
+    accountHolder: v.optional(v.string()),
+    iban: v.optional(v.string()),
+    bic: v.optional(v.string()),
+    paypalEmail: v.optional(v.string()),
+    contactEmail: v.optional(v.string()),
+};
+
+// Name, Adresse und Steuerangaben, wie sie auf dem Dokument stehen
+const partyFields = {
+    name: v.string(),
+    street: v.string(),
+    zip: v.string(),
+    city: v.string(),
+    country: v.string(), // ISO-2
+    taxNumber: v.optional(v.string()),
+    vatId: v.optional(v.string()),
+};
+
+export const issuerFields = {
+    ...partyFields,
+    numberPrefix: v.string(),   // z.B. "GS" → GS-2027-0001
+    validFromMs: v.number(),    // Monatsanfang in Berlin
+};
+
+// Vom Admin gesperrte Zahlung, z.B. bei Betrug: keine Provision
+const blocked = v.optional(v.object({ at: v.number(), by: v.id("users"), reason: v.string() }));
+
 export default defineSchema({
     users: defineTable({
         clerkId: v.string(),
@@ -26,7 +70,103 @@ export default defineSchema({
         commissionOnRenewals: v.optional(v.boolean()),
         isActive: v.boolean(),
         appIds: v.optional(v.array(v.id("apps"))), // Apps, in denen der Code gilt; undefined/leer = nirgends (strikt)
+        // Offener Saldo, wenn der letzte Lauf kein Dokument ergab (Summe ≤ 0)
+        openBalanceEurCents: v.optional(v.number()),
     }).index("by_user", ["userId"]),
+
+    // Bank- und Steuerdaten, höchstens eine Zeile pro Profil. Nur über affiliate_billing/* lesen und schreiben.
+    affiliate_billing: defineTable({
+        affiliateId: v.id("affiliate_profiles"),
+        ...billingFields,
+        // Zustimmung zum Gutschriftverfahren; einmal erteilt, bleibt sie stehen
+        consentAt: v.optional(v.number()),
+        consentBy: v.optional(v.id("users")),    // Affiliate selbst oder Admin
+        consentNote: v.optional(v.string()),     // nur bei Eintrag durch den Admin
+        updatedAt: v.number(),
+    }).index("by_affiliate", ["affiliateId"]),
+
+    // Aussteller der Abrechnungen; zuständig ist der mit dem spätesten validFromMs vor der Zahlung
+    billing_issuer: defineTable(issuerFields).index("by_valid_from", ["validFromMs"]),
+
+    affiliate_statement: defineTable({
+        affiliateId: v.id("affiliate_profiles"),
+        issuerId: v.optional(v.id("billing_issuer")), // fehlt nur bei Entwürfen ohne zuständigen Aussteller
+        kind: v.union(v.literal("statement"), v.literal("cancellation")),
+        // Alles außer "draft" gilt als ausgestellt
+        status: v.union(v.literal("draft"), v.literal("pending"), v.literal("paid"), v.literal("cancelled")),
+        draftReason: v.optional(v.string()),
+        periodYear: v.number(),
+        periodMonth: v.number(),                      // 1-12
+        number: v.optional(v.string()),
+        documentType: v.optional(v.union(v.literal("credit_note"), v.literal("commission_statement"))),
+        // Kopien zum Zeitpunkt der Ausstellung
+        issuer: v.optional(v.object(partyFields)),
+        recipient: v.optional(v.object(partyFields)),
+        usdCents: v.number(),
+        netEurCents: v.number(),
+        // rate ist ein Bruch: 0.19 = 19 %
+        vat: v.array(v.object({ rate: v.number(), netCents: v.number(), vatCents: v.number() })),
+        grossEurCents: v.number(),
+        fxRate: v.number(),                           // USD je EUR
+        fxDate: v.string(),                           // YYYY-MM-DD
+        issuedAt: v.optional(v.number()),
+        pdfStorageId: v.optional(v.id("_storage")),
+        pdfError: v.optional(v.string()),
+        paidAt: v.optional(v.number()),
+        paidMethod: v.optional(v.literal("manual")),
+        paidReference: v.optional(v.string()),
+        // Beim Bezahlen verwendete Bankverbindung
+        paidAccount: v.optional(v.object({
+            payoutMethod: billingFields.payoutMethod,
+            accountHolder: billingFields.accountHolder,
+            iban: billingFields.iban,
+            bic: billingFields.bic,
+            paypalEmail: billingFields.paypalEmail,
+        })),
+        cancelledAt: v.optional(v.number()),
+        cancels: v.optional(v.id("affiliate_statement")), // bei "cancellation": das stornierte Dokument
+        createdAt: v.number(),
+    })
+        .index("by_affiliate", ["affiliateId"])
+        .index("by_status", ["status"])
+        .index("by_period", ["periodYear", "periodMonth"])
+        .index("by_issuer", ["issuerId"])
+        .index("by_pdf", ["pdfStorageId"]),
+
+    // Eingefrorene Zeilen. Eine Zahlung kann mehrere gleiche Zeilen haben (siehe computeLines).
+    affiliate_statement_item: defineTable({
+        statementId: v.id("affiliate_statement"),
+        affiliateId: v.id("affiliate_profiles"),
+        paymentId: v.union(v.id("affiliate_referral"), v.id("affiliate_renewal")),
+        // Felder aus Line (affiliate_statements/calc.ts)
+        paymentKey: v.string(),
+        kind: v.union(v.literal("sale"), v.literal("refund"), v.literal("reversal"), v.literal("blocked")),
+        usdCents: v.number(),
+        eurCents: v.number(),
+        fxRate: v.number(),
+        vatRate: v.number(),
+        taxNoteKey: v.string(),
+        // Angaben zur Zahlung
+        appId: v.id("apps"),
+        paidAt: v.number(),
+        isRenewal: v.boolean(),
+        price: v.number(),                            // USD
+        taxPercentage: v.optional(v.number()),
+        storeCommissionPercentage: v.optional(v.number()),
+        proceedsUsd: v.number(),
+        rateType: v.union(v.literal("percentage"), v.literal("fixed")),
+        rateAmount: v.number(),
+    })
+        .index("by_statement", ["statementId"])
+        .index("by_payment", ["paymentId"])
+        .index("by_affiliate", ["affiliateId"]),
+
+    // Letzte vergebene Nummer pro Präfix und Jahr
+    affiliate_statement_counter: defineTable({
+        prefix: v.string(),
+        year: v.number(),
+        value: v.number(),
+    }).index("by_prefix_year", ["prefix", "year"]),
 
     creator_application: defineTable({
         name: v.string(),
@@ -78,6 +218,8 @@ export default defineSchema({
         // Provisionssatz zum Zeitpunkt der Zahlung; fehlt er, gilt der aktuelle Satz des Profils
         commissionType: v.optional(v.union(v.literal("percentage"), v.literal("fixed"), v.literal("flat"))),
         commissionAmount: v.optional(v.number()),
+        // false = Affiliat war bei der Zahlung deaktiviert, die Zahlung bringt keine Provision; fehlt = ja
+        commissionable: v.optional(v.boolean()),
         hasConverted: v.optional(v.boolean()),       // true = first payment received, false = refunded
         environment: v.optional(v.union(
             v.literal("PRODUCTION"),
@@ -88,6 +230,7 @@ export default defineSchema({
         cancelledAt: v.optional(v.number()),
         uncancelledAt: v.optional(v.number()),
         refundedAt: v.optional(v.number()),
+        blocked,
         createdAt: v.number(),
     })
         .index("by_affiliate", ["affiliateId"])
@@ -115,6 +258,7 @@ export default defineSchema({
             v.literal("SANDBOX"),
         )),
         refundedAt: v.optional(v.number()),
+        blocked,
         createdAt: v.number(),
     })
         .index("by_affiliate", ["affiliateId"])
@@ -153,6 +297,8 @@ export default defineSchema({
         commissionAmount: v.optional(v.number()),
         appIds: v.optional(v.array(v.id("apps"))),
         aiLabVisible: v.optional(v.boolean()),
+        // Provision auch auf Verlängerungen; fehlt = nur erste Zahlung (wie bisher)
+        commissionOnRenewals: v.optional(v.boolean()),
     })
         .index("by_email", ["email"])
         .index("by_token", ["token"]),

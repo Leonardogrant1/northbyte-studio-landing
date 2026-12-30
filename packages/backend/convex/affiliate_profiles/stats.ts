@@ -42,6 +42,8 @@ export function proceedsForPayment(payment: Payment): number {
 /** Provision für eine Zahlung in USD — mit dem Satz, der bei ihr festgehalten wurde. */
 export function commissionForPayment(profile: Doc<"affiliate_profiles">, payment: Payment): number {
   if (!payment.price) return 0;
+  // Zahlung fiel in die Zeit der Deaktivierung; fehlendes Feld (ältere Zahlungen) heißt provisionspflichtig
+  if (payment.commissionable === false) return 0;
   const amount = payment.commissionAmount ?? profile.commissionAmount;
   switch (payment.commissionType ?? profile.commissionType) {
     case "percentage":

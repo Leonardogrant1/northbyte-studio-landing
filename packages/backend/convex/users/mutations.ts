@@ -1,6 +1,6 @@
 import { mutation } from "../_generated/server";
 import { deleteAffiliateProfile } from "../affiliate_profiles/delete";
-import { v } from "convex/values";
+import { ConvexError, v } from "convex/values";
 
 // Einziger Weg, einen User anzulegen. Clerk-Accounts ohne Einladung bekommen bewusst keinen
 // Eintrag in users und damit keine Rolle.
@@ -30,6 +30,15 @@ export const createUserFromInvite = mutation({
       .query("users")
       .withIndex("by_clerk", (q) => q.eq("clerkId", identity.subject))
       .first();
+
+    // Pro User höchstens ein Affiliate-Profil; prüfen, bevor irgendetwas geändert wird
+    if (existing && invite.role === "affiliate") {
+      const profile = await ctx.db
+        .query("affiliate_profiles")
+        .withIndex("by_user", (q) => q.eq("userId", existing._id))
+        .first();
+      if (profile) throw new ConvexError("Du hast schon ein Affiliate-Profil. Bitte wende dich an NorthByte Studio.");
+    }
 
     let userId;
     if (existing) {
@@ -64,6 +73,8 @@ export const createUserFromInvite = mutation({
         affiliateCode: invite.affiliateCode,
         commissionType: invite.commissionType ?? "percentage",
         commissionAmount: invite.commissionAmount ?? 10,
+        // Standard aus: ohne Angabe nur die erste Zahlung
+        commissionOnRenewals: invite.commissionOnRenewals ?? false,
         isActive: true,
         appIds: invite.appIds,
       });

@@ -9,6 +9,7 @@ import { AuthShell, authButtonClass, authLinkClass } from "@/components/admin/Au
 import { useQuery, useMutation, useConvexAuth } from "convex/react";
 import { api } from "@repo/backend/convex/_generated/api";
 import { Id } from "@repo/backend/convex/_generated/dataModel";
+import { convexErrorText } from "@/lib/convex/error-text";
 
 function AdminSignUpPage() {
     const { signUp, setActive, isLoaded } = useSignUp();
@@ -149,7 +150,7 @@ function AdminSignUpPage() {
                 await createUserFromInvite(inviteArgs);
                 router.push("/admin");
             } catch (err: unknown) {
-                setError(err instanceof Error ? err.message : "Registrierung konnte nicht abgeschlossen werden.");
+                setError(convexErrorText(err) ?? (err instanceof Error ? err.message : "Registrierung konnte nicht abgeschlossen werden."));
                 setLoading(false);
             }
         })();

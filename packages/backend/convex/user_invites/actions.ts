@@ -16,6 +16,7 @@ export const createAndSend = action({
     commissionAmount: v.optional(v.number()),
     appIds: v.optional(v.array(v.id("apps"))),
     aiLabVisible: v.optional(v.boolean()),
+    commissionOnRenewals: v.optional(v.boolean()),
   },
   handler: async (ctx, args): Promise<{ inviteId: Id<"user_invites">; emailSent: boolean }> => {
     const token = randomUUID();
@@ -30,6 +31,7 @@ export const createAndSend = action({
       commissionAmount: args.commissionAmount,
       appIds: args.appIds,
       aiLabVisible: args.aiLabVisible,
+      commissionOnRenewals: args.commissionOnRenewals,
     })) as Id<"user_invites">;
 
     const emailUser = process.env.EMAIL_USER;

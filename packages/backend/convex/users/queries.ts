@@ -1,5 +1,6 @@
 import { query, internalQuery } from "../_generated/server";
 import { v } from "convex/values";
+import { assertNoIssuedStatements } from "../affiliate_profiles/delete";
 import { paginationOptsValidator } from "convex/server";
 
 // Get current user with subscription details
@@ -81,6 +82,12 @@ export const getDeletionInfo = query({
     if (!target) return null;
     if (target._id === caller._id) throw new Error("Eigener Account kann nicht gelöscht werden");
     if (target.type === "admin") throw new Error("Admins können nicht gelöscht werden");
+
+    const profiles = await ctx.db
+      .query("affiliate_profiles")
+      .withIndex("by_user", (q) => q.eq("userId", args.userId))
+      .collect();
+    for (const profile of profiles) await assertNoIssuedStatements(ctx, profile._id);
 
     const attachments = await ctx.db
       .query("user_attachments")

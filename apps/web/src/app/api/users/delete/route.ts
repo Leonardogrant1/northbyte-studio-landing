@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth, clerkClient } from "@clerk/nextjs/server";
 import { ConvexHttpClient } from "convex/browser";
+import { ConvexError } from "convex/values";
 import { api } from "@repo/backend/convex/_generated/api";
 import { Id } from "@repo/backend/convex/_generated/dataModel";
 import { deleteR2Object } from "@/lib/r2";
@@ -32,7 +33,8 @@ export async function POST(request: NextRequest) {
     convex.setAuth(token);
 
     try {
-        // Enthält dieselben Guards wie die Mutation (Admin-Check, kein Selbst-/Admin-Delete),
+        // Enthält dieselben Guards wie die Mutation (Admin-Check, kein Selbst-/Admin-Delete,
+        // keine ausgestellten Abrechnungen),
         // damit hier nichts gelöscht wird, was die Mutation später ablehnen würde.
         const info = await convex.query(api.users.queries.getDeletionInfo, {
             userId: userId as Id<"users">,
@@ -65,6 +67,10 @@ export async function POST(request: NextRequest) {
 
         return NextResponse.json({ success: true }, { status: 200 });
     } catch (error) {
+        // Fachliche Ablehnung (z.B. Affiliate mit Abrechnungen): Meldung unverändert an den Admin
+        if (error instanceof ConvexError) {
+            return NextResponse.json({ error: String(error.data) }, { status: 409 });
+        }
         console.error("Error deleting user:", error);
         const message = error instanceof Error ? error.message : "Failed to delete user";
         const forbidden = message.includes("Unauthorized") || message.includes("Unauthenticated");

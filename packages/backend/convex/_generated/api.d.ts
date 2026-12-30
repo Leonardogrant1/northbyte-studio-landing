@@ -8,12 +8,21 @@
  * @module
  */
 
+import type * as affiliate_billing_mutations from "../affiliate_billing/mutations.js";
+import type * as affiliate_billing_queries from "../affiliate_billing/queries.js";
+import type * as affiliate_billing_validate from "../affiliate_billing/validate.js";
 import type * as affiliate_lead_mutations from "../affiliate_lead/mutations.js";
 import type * as affiliate_profiles_delete from "../affiliate_profiles/delete.js";
 import type * as affiliate_profiles_mutations from "../affiliate_profiles/mutations.js";
 import type * as affiliate_profiles_queries from "../affiliate_profiles/queries.js";
 import type * as affiliate_profiles_stats from "../affiliate_profiles/stats.js";
 import type * as affiliate_referral_mutations from "../affiliate_referral/mutations.js";
+import type * as affiliate_statements_calc from "../affiliate_statements/calc.js";
+import type * as affiliate_statements_fonts from "../affiliate_statements/fonts.js";
+import type * as affiliate_statements_fx from "../affiliate_statements/fx.js";
+import type * as affiliate_statements_period from "../affiliate_statements/period.js";
+import type * as affiliate_statements_render from "../affiliate_statements/render.js";
+import type * as affiliate_statements_tax from "../affiliate_statements/tax.js";
 import type * as ai_avatars_mutations from "../ai_avatars/mutations.js";
 import type * as ai_avatars_queries from "../ai_avatars/queries.js";
 import type * as apps_mutations from "../apps/mutations.js";
@@ -75,12 +84,21 @@ import type {
 } from "convex/server";
 
 declare const fullApi: ApiFromModules<{
+  "affiliate_billing/mutations": typeof affiliate_billing_mutations;
+  "affiliate_billing/queries": typeof affiliate_billing_queries;
+  "affiliate_billing/validate": typeof affiliate_billing_validate;
   "affiliate_lead/mutations": typeof affiliate_lead_mutations;
   "affiliate_profiles/delete": typeof affiliate_profiles_delete;
   "affiliate_profiles/mutations": typeof affiliate_profiles_mutations;
   "affiliate_profiles/queries": typeof affiliate_profiles_queries;
   "affiliate_profiles/stats": typeof affiliate_profiles_stats;
   "affiliate_referral/mutations": typeof affiliate_referral_mutations;
+  "affiliate_statements/calc": typeof affiliate_statements_calc;
+  "affiliate_statements/fonts": typeof affiliate_statements_fonts;
+  "affiliate_statements/fx": typeof affiliate_statements_fx;
+  "affiliate_statements/period": typeof affiliate_statements_period;
+  "affiliate_statements/render": typeof affiliate_statements_render;
+  "affiliate_statements/tax": typeof affiliate_statements_tax;
   "ai_avatars/mutations": typeof ai_avatars_mutations;
   "ai_avatars/queries": typeof ai_avatars_queries;
   "apps/mutations": typeof apps_mutations;

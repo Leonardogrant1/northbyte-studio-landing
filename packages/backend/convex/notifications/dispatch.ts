@@ -98,7 +98,9 @@ async function buildMessages(ctx: MutationCtx, event: NotificationEvent): Promis
     case "affiliate_refund": {
       const payment = await ctx.db.get(event.payment);
       if (!payment || isSilentSandbox(payment.environment)) return [];
-      if ("commissionable" in payment && !payment.commissionable) return [];
+      // Verlängerungen ohne Provision (auch deaktivierte Affiliates) melden wir nicht;
+      // Erstzahlungen erfahren die Admins weiterhin
+      if (event.isRenewal && "commissionable" in payment && !payment.commissionable) return [];
       const profile = await ctx.db.get(payment.affiliateId);
       if (!profile) return [];
 
@@ -121,7 +123,8 @@ async function buildMessages(ctx: MutationCtx, event: NotificationEvent): Promis
         });
       }
 
-      const own = affiliate
+      // Ein deaktivierter Affiliate bekommt keinen Push zu Zahlungen ohne Provision
+      const own = affiliate && payment.commissionable !== false
         ? await toUsers(ctx, event.type, [affiliate], {
             text: (t) =>
               commission > 0

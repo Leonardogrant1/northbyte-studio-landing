@@ -1,6 +1,7 @@
 import { mutation } from "../_generated/server";
-import { v } from "convex/values";
+import { ConvexError, v } from "convex/values";
 import { requireUser } from "../lib/auth";
+import { isStatementPdf } from "./queries";
 import { Id } from "../_generated/dataModel";
 
 /**
@@ -24,6 +25,9 @@ export const deleteFile = mutation({
     },
     handler: async (ctx, args) => {
         await requireUser(ctx);
+        if (await isStatementPdf(ctx, args.storageId)) {
+            throw new ConvexError("Diese Datei gehört zu einer Abrechnung und kann nicht gelöscht werden.");
+        }
         await ctx.storage.delete(args.storageId);
         return { success: true };
     },

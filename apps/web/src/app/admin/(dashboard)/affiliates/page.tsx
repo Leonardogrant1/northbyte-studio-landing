@@ -159,6 +159,8 @@ function EditAffiliateDialog({ row, apps, onClose }: { row: AffiliateRow; apps: 
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
+        // Nur beim Wechsel aktiv -> inaktiv nachfragen
+        if (row.isActive && !isActive && !window.confirm("Affiliate deaktivieren? Danach bringen auch Verlängerungen bestehender Kunden keine Provision mehr. Bereits verdiente Provisionen bleiben erhalten.")) return;
         setSaving(true);
         try {
             await updateProfile({

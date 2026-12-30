@@ -129,11 +129,16 @@ async function notifyPayment(
   await ctx.scheduler.runAfter(0, internal.notifications.dispatch.notify, { event: { type, payment, isRenewal } });
 }
 
-// Aktueller Provisionssatz, wird an der Zahlung festgehalten.
+// Aktueller Provisionssatz, wird an der Zahlung festgehalten. War der Affiliate deaktiviert,
+// bringt die Zahlung keine Provision; eine spätere Reaktivierung ändert daran nichts.
 async function currentCommission(ctx: MutationCtx, referral: Doc<"affiliate_referral">) {
   const profile = await ctx.db.get(referral.affiliateId);
   if (!profile) return {};
-  return { commissionType: profile.commissionType, commissionAmount: profile.commissionAmount };
+  return {
+    commissionType: profile.commissionType,
+    commissionAmount: profile.commissionAmount,
+    commissionable: profile.isActive,
+  };
 }
 
 // Speichert eine Verlängerung. Idempotent über die Transaktions-ID (RevenueCat kann doppelt zustellen).
@@ -175,7 +180,7 @@ async function recordRenewal(
     affiliateId: referral.affiliateId,
     appId: referral.appId,
     transactionId,
-    commissionable: profile.commissionOnRenewals === true && profile.commissionType !== "flat",
+    commissionable: profile.isActive && profile.commissionOnRenewals === true && profile.commissionType !== "flat",
     commissionType: profile.commissionType,
     commissionAmount: profile.commissionAmount,
     productId: event.productId,

@@ -79,7 +79,7 @@ export const getMyPayments = query({
 
     const payments = [
       ...referrals
-        .filter((r) => r.convertedAt !== undefined && r.hasConverted !== undefined)
+        .filter((r) => r.convertedAt !== undefined && r.hasConverted !== undefined && r.commissionable !== false)
         .map((r) => ({ payment: r, paidAt: r.convertedAt!, isRenewal: false })),
       ...renewals
         .filter((r) => r.commissionable)
