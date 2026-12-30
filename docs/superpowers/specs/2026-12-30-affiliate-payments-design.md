@@ -184,3 +184,11 @@ Das Projekt hat keine automatischen Tests. Für die reine Rechenlogik (Saldo-Reg
 ## Dem Umsetzenden überlassen
 
 PDF-Bibliothek (muss in Convex-Node-Actions laufen), Test-Runner, Quelle für den EZB-Kurs, genaue Feldnamen, Gestaltung innerhalb des bestehenden Designs, genaue Uhrzeit des Laufs.
+
+## Sprache **[User]**
+
+Deutsch und Englisch. PDF und E-Mails richten sich nach dem Land des Affiliates (DE, AT, CH deutsch, sonst englisch), App und Push nach der Sprache des Geräts, das Web-Dashboard für Affiliates nach der Browsersprache (deutsch, sonst englisch). Die Admin-Seiten bleiben deutsch.
+
+## Seiten für Affiliates **[User]**
+
+Drei Seiten statt einer: „Dashboard“ (Statistik, Promo-Code), „Dokumente“ (Postfach mit Gutschriften und Stornierungen, Zähler für ungeöffnete) und „Einstellungen“ (Abrechnungsdaten, Punkt bei fehlenden Daten). E-Mails verlinken direkt auf die passende Seite. Die App bekommt dieselbe Aufteilung.

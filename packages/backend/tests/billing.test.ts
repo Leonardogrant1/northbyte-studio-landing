@@ -63,6 +63,15 @@ describe("validateBilling", () => {
     expect(fields({ ...base, taxNumber: undefined })).toContain("taxNumber"));
   test("regular mit nur USt-IdNr. ok", () =>
     expect(fields({ ...base, taxNumber: undefined, vatId: "DE123456789" })).toEqual([]));
+  test("Unternehmen in Deutschland: USt-IdNr. nur mit DE und neun Ziffern, auch neben einer Steuernummer", () => {
+    for (const taxStatus of ["regular", "small_business"] as const) {
+      expect(fields({ ...base, taxStatus, vatId: "de 123 456 789" })).toEqual([]);
+      for (const vatId of ["ATU12345678", "DE12345678", "123"]) {
+        expect(fields({ ...base, taxStatus, vatId })).toEqual(["vatId"]);
+        expect(fields({ ...base, taxStatus, vatId, taxNumber: undefined })).toEqual(["vatId"]);
+      }
+    }
+  });
   test("small_business braucht auch Steuernummer", () =>
     expect(fields({ ...base, taxStatus: "small_business", taxNumber: undefined })).toContain("taxNumber"));
   test("foreign_business mit Land DE", () =>
@@ -79,6 +88,13 @@ describe("validateBilling", () => {
     expect(
       fields({ ...base, taxStatus: "foreign_business", country: "AT", taxNumber: undefined, vatId: "123" }),
     ).toContain("vatId"));
+  test("außerhalb der EU jede plausible Nummer, in der EU bleibt es streng", () => {
+    const at = (country: string, vatId: string) => fields({ ...base, taxStatus: "foreign_business", country, taxNumber: undefined, vatId });
+    for (const vatId of ["CHE-123.456.789", "CHE-123.456.789 MWST", "123456789", "GB123456789"]) expect(at("CH", vatId)).toEqual([]);
+    expect(at("AU", "51 824 753 556")).toEqual([]);
+    for (const vatId of ["123", "CHE/123456", "12345678_", "1".repeat(26), "….......", "-----"]) expect(at("CH", vatId)).toEqual(["vatId"]);
+    for (const vatId of ["CHE-123.456.789", "51824753556"]) expect(at("AT", vatId)).toEqual(["vatId"]);
+  });
   test("foreign_business CH ohne USt-IdNr. ok", () =>
     expect(fields({ ...base, taxStatus: "foreign_business", country: "CH", taxNumber: undefined })).toEqual([]));
   test("private ohne Steuernummer", () =>

@@ -1,16 +1,18 @@
 import type { ReactNode } from "react";
 import { ChevronDown, Pencil, Trash2 } from "lucide-react";
+import { BillingLink } from "@/components/admin/BillingDialog";
 import { formatAmount, formatUsd, typeLabel, type AffiliateRow } from "@/lib/affiliates";
 
 interface AffiliateCardProps {
     row: AffiliateRow;
     appNames: string[];
     onEdit: () => void;
+    onBilling: () => void;
     onDelete: () => void;
 }
 
 /** Ein Affiliate in der mobilen Übersicht: Geld und Trichter sofort, der Rest zum Aufklappen. */
-export function AffiliateCard({ row, appNames, onEdit, onDelete }: AffiliateCardProps) {
+export function AffiliateCard({ row, appNames, onEdit, onBilling, onDelete }: AffiliateCardProps) {
     const { stats } = row;
     const funnel = [
         { label: "Views", value: stats.linkViews },
@@ -60,6 +62,10 @@ export function AffiliateCard({ row, appNames, onEdit, onDelete }: AffiliateCard
                     </div>
                 ))}
             </dl>
+
+            <div className="border-t border-border px-4 py-1">
+                <BillingLink row={row} onClick={onBilling} className="w-full justify-between" />
+            </div>
 
             <details className="group border-t border-border">
                 <summary className="flex cursor-pointer list-none items-center justify-between px-4 py-3 text-sm font-semibold text-secondary [&::-webkit-details-marker]:hidden">

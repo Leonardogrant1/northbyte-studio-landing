@@ -8,7 +8,9 @@ const RANGES = [
   { value: "90", label: t("90 Tage", "90 days") },
   { value: "all", label: t("Gesamt", "All time") },
 ] as const;
-type Range = (typeof RANGES)[number]["value"];
+export type Range = (typeof RANGES)[number]["value"];
+
+export const isRange = (value: unknown): value is Range => RANGES.some((range) => range.value === value);
 
 function startOf(range: Range): number | undefined {
   if (range === "all") return undefined;
@@ -19,9 +21,10 @@ function startOf(range: Range): number | undefined {
 }
 
 /** Zeitraum bis jetzt; ohne Obergrenze, damit neue Zahlungen sofort erscheinen. */
-export function useRange() {
-  const [range, setRange] = useState<Range>("30");
+export function useRange(initial: Range = "30") {
+  const [range, setRange] = useState<Range>(initial);
   return {
+    range,
     fromMs: startOf(range),
     picker: <Segmented label={t("Zeitraum", "Period")} options={RANGES} value={range} onChange={setRange} />,
   };

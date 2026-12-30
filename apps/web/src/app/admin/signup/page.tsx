@@ -9,6 +9,9 @@ import { AuthShell, authButtonClass, authLinkClass } from "@/components/admin/Au
 import { useQuery, useMutation, useConvexAuth } from "convex/react";
 import { api } from "@repo/backend/convex/_generated/api";
 import { Id } from "@repo/backend/convex/_generated/dataModel";
+import { useLanguage } from "@/hooks/useLanguage";
+import { loginPath, safeTarget } from "@/lib/admin-routes";
+import { clerkErrorText } from "@/lib/clerk-error";
 import { convexErrorText } from "@/lib/convex/error-text";
 
 function AdminSignUpPage() {
@@ -16,6 +19,9 @@ function AdminSignUpPage() {
     const router = useRouter();
     const searchParams = useSearchParams();
     const tokenFromUrl = searchParams.get("token");
+    // Seite, die vor dem Anmelden gewünscht war (proxy.ts)
+    const next = searchParams.get("next");
+    const { language, t } = useLanguage();
 
     const [email, setEmail] = useState("");
     const [password, setPassword] = useState("");
@@ -64,20 +70,20 @@ function AdminSignUpPage() {
 
         // invite === undefined means query is still loading; null means no invite found
         if (invite === null) {
-            setError("Du wurdest nicht eingeladen. Bitte wende dich an einen Admin.");
+            setError(t("Du wurdest nicht eingeladen. Bitte wende dich an einen Admin.", "You have not been invited. Please contact an admin."));
             return;
         }
         if (invite === undefined) {
-            setError("Einladung wird geprüft…");
+            setError(t("Einladung wird geprüft…", "Checking your invitation…"));
             return;
         }
 
         if (password !== confirmPassword) {
-            setError("Passwörter stimmen nicht überein.");
+            setError(t("Passwörter stimmen nicht überein.", "The passwords do not match."));
             return;
         }
         if (password.length < 8) {
-            setError("Passwort muss mindestens 8 Zeichen lang sein.");
+            setError(t("Passwort muss mindestens 8 Zeichen lang sein.", "The password must be at least 8 characters long."));
             return;
         }
 
@@ -94,12 +100,7 @@ function AdminSignUpPage() {
 
             setPendingVerification(true);
         } catch (err: unknown) {
-            if (err && typeof err === "object" && "errors" in err) {
-                const clerkError = err as { errors: Array<{ message: string }> };
-                setError(clerkError.errors[0]?.message || "Registrierung fehlgeschlagen.");
-            } else {
-                setError("Registrierung fehlgeschlagen.");
-            }
+            setError(clerkErrorText(err, language) ?? t("Die Registrierung hat nicht geklappt. Bitte versuche es noch einmal.", "Signing up did not work. Please try again."));
         } finally {
             setLoading(false);
         }
@@ -110,6 +111,8 @@ function AdminSignUpPage() {
         if (!isLoaded || !signUp) return;
         setError("");
         setLoading(true);
+        // Auch für einen Status, den diese Seite nicht kennt
+        const failed = t("Die Verifizierung hat nicht geklappt. Bitte versuche es noch einmal.", "Verification did not work. Please try again.");
 
         try {
             const result = await signUp.attemptEmailAddressVerification({
@@ -129,14 +132,10 @@ function AdminSignUpPage() {
                 });
                 return;
             }
+            setError(failed);
             setLoading(false);
         } catch (err: unknown) {
-            if (err && typeof err === "object" && "errors" in err) {
-                const clerkError = err as { errors: Array<{ message: string }> };
-                setError(clerkError.errors[0]?.message || "Verifizierung fehlgeschlagen.");
-            } else {
-                setError("Verifizierung fehlgeschlagen.");
-            }
+            setError(clerkErrorText(err, language, "signupCode") ?? failed);
             setLoading(false);
         }
     };
@@ -148,21 +147,21 @@ function AdminSignUpPage() {
         (async () => {
             try {
                 await createUserFromInvite(inviteArgs);
-                router.push("/admin");
+                router.push(safeTarget(next) ?? "/admin");
             } catch (err: unknown) {
-                setError(convexErrorText(err) ?? (err instanceof Error ? err.message : "Registrierung konnte nicht abgeschlossen werden."));
+                setError(convexErrorText(err, language) ?? t("Registrierung konnte nicht abgeschlossen werden. Bitte melde dich an, dann versuchen wir es noch einmal.", "Your registration could not be completed. Please log in and we will try again."));
                 setLoading(false);
             }
         })();
-    }, [pendingInvite, isAuthenticated, createUserFromInvite, router]);
+    }, [pendingInvite, isAuthenticated, createUserFromInvite, router, next, language, t]);
 
     return (
         <AuthShell
-            title="Registrierung"
+            title={t("Registrierung", "Sign up")}
             footer={
                 <>
-                    <Link href="/admin/login" className={authLinkClass}>Bereits registriert? Zum Login</Link>
-                    <Link href="/" className={authLinkClass}>Zurück zur Hauptseite</Link>
+                    <Link href={loginPath(next)} className={authLinkClass}>{t("Bereits registriert? Zum Login", "Already registered? Log in")}</Link>
+                    <Link href="/" className={authLinkClass}>{t("Zurück zur Hauptseite", "Back to the main site")}</Link>
                 </>
             }
         >
@@ -181,7 +180,7 @@ function AdminSignUpPage() {
                     <div className="grid grid-cols-2 gap-4">
                         <div className="space-y-2">
                             <label htmlFor="firstName" className="text-sm font-medium text-secondary">
-                                Vorname
+                                {t("Vorname", "First name")}
                             </label>
                             <input
                                 type="text"
@@ -191,12 +190,12 @@ function AdminSignUpPage() {
                                 required
                                 disabled={loading}
                                 className="w-full bg-surface2 border border-border rounded-xl px-4 py-3 text-primary focus:outline-none focus:border-accent focus:ring-1 focus:ring-accent transition-all disabled:opacity-50"
-                                placeholder="Max"
+                                placeholder={t("Max", "Alex")}
                             />
                         </div>
                         <div className="space-y-2">
                             <label htmlFor="lastName" className="text-sm font-medium text-secondary">
-                                Nachname
+                                {t("Nachname", "Last name")}
                             </label>
                             <input
                                 type="text"
@@ -206,14 +205,14 @@ function AdminSignUpPage() {
                                 required
                                 disabled={loading}
                                 className="w-full bg-surface2 border border-border rounded-xl px-4 py-3 text-primary focus:outline-none focus:border-accent focus:ring-1 focus:ring-accent transition-all disabled:opacity-50"
-                                placeholder="Mustermann"
+                                placeholder={t("Mustermann", "Smith")}
                             />
                         </div>
                     </div>
 
                     <div className="space-y-2">
                         <label htmlFor="email" className="text-sm font-medium text-secondary">
-                            E-Mail
+                            {t("E-Mail", "Email")}
                         </label>
                         <input
                             type="email"
@@ -224,27 +223,27 @@ function AdminSignUpPage() {
                             required
                             disabled={loading}
                             className={`w-full bg-surface2 border border-border rounded-xl px-4 py-3 text-primary focus:outline-none focus:border-accent focus:ring-1 focus:ring-accent transition-all disabled:opacity-50 ${tokenFromUrl ? "opacity-70 cursor-default" : ""}`}
-                            placeholder="deine@email.com"
+                            placeholder={t("deine@email.com", "you@email.com")}
                         />
                         {/* Token path feedback */}
                         {tokenFromUrl && inviteByToken === null && (
-                            <p className="text-xs text-red-400">Dieser Einladungslink ist ungültig oder wurde bereits verwendet.</p>
+                            <p className="text-xs text-red-400">{t("Dieser Einladungslink ist ungültig oder wurde bereits verwendet.", "This invitation link is invalid or has already been used.")}</p>
                         )}
                         {tokenFromUrl && inviteByToken && (
-                            <p className="text-xs text-green-400">Einladung gefunden — Rolle: {inviteByToken.role}</p>
+                            <p className="text-xs text-green-400">{t("Einladung gefunden — Rolle:", "Invitation found. Role:")} {inviteByToken.role}</p>
                         )}
                         {/* Email path feedback */}
                         {!tokenFromUrl && email.length > 3 && inviteByEmail === null && (
-                            <p className="text-xs text-red-400">Keine Einladung für diese E-Mail gefunden.</p>
+                            <p className="text-xs text-red-400">{t("Keine Einladung für diese E-Mail gefunden.", "No invitation found for this email.")}</p>
                         )}
                         {!tokenFromUrl && email.length > 3 && inviteByEmail && (
-                            <p className="text-xs text-green-400">Einladung gefunden — Rolle: {inviteByEmail.role}</p>
+                            <p className="text-xs text-green-400">{t("Einladung gefunden — Rolle:", "Invitation found. Role:")} {inviteByEmail.role}</p>
                         )}
                     </div>
 
                     <div className="space-y-2">
                         <label htmlFor="password" className="text-sm font-medium text-secondary">
-                            Passwort
+                            {t("Passwort", "Password")}
                         </label>
                         <input
                             type="password"
@@ -256,12 +255,12 @@ function AdminSignUpPage() {
                             className="w-full bg-surface2 border border-border rounded-xl px-4 py-3 text-primary focus:outline-none focus:border-accent focus:ring-1 focus:ring-accent transition-all disabled:opacity-50"
                             placeholder="••••••••"
                         />
-                        <p className="text-xs text-secondary/70">Mindestens 8 Zeichen</p>
+                        <p className="text-xs text-secondary/70">{t("Mindestens 8 Zeichen", "At least 8 characters")}</p>
                     </div>
 
                     <div className="space-y-2">
                         <label htmlFor="confirmPassword" className="text-sm font-medium text-secondary">
-                            Passwort bestätigen
+                            {t("Passwort bestätigen", "Confirm password")}
                         </label>
                         <input
                             type="password"
@@ -280,7 +279,7 @@ function AdminSignUpPage() {
                         disabled={loading || !isLoaded}
                         className={authButtonClass}
                     >
-                        {loading ? "Wird registriert..." : "Registrieren"}
+                        {loading ? t("Wird registriert...", "Signing up...") : t("Registrieren", "Sign up")}
                     </button>
                 </form>
             ) : (
@@ -297,13 +296,13 @@ function AdminSignUpPage() {
 
                     <div className="text-center mb-6">
                         <p className="text-secondary">
-                            Wir haben einen Verifizierungscode an <strong className="text-primary">{email}</strong> gesendet.
+                            {t("Wir haben einen Verifizierungscode an", "We have sent a verification code to")} <strong className="text-primary">{email}</strong>{t(" gesendet.", ".")}
                         </p>
                     </div>
 
                     <div className="space-y-2">
                         <label htmlFor="code" className="text-sm font-medium text-secondary">
-                            Verifizierungscode
+                            {t("Verifizierungscode", "Verification code")}
                         </label>
                         <input
                             type="text"
@@ -318,7 +317,7 @@ function AdminSignUpPage() {
                             placeholder="000000"
                         />
                         <p className="text-xs text-secondary/70">
-                            Geben Sie den 6-stelligen Code aus Ihrer E-Mail ein
+                            {t("Geben Sie den 6-stelligen Code aus Ihrer E-Mail ein", "Enter the 6-digit code from your email")}
                         </p>
                     </div>
 
@@ -327,7 +326,7 @@ function AdminSignUpPage() {
                         disabled={loading || !isLoaded}
                         className={authButtonClass}
                     >
-                        {loading ? "Wird verifiziert..." : "Verifizieren"}
+                        {loading ? t("Wird verifiziert...", "Verifying...") : t("Verifizieren", "Verify")}
                     </button>
 
                     <button
@@ -339,7 +338,7 @@ function AdminSignUpPage() {
                         }}
                         className="w-full text-sm text-accent hover:underline"
                     >
-                        ← Zurück zur Registrierung
+                        ← {t("Zurück zur Registrierung", "Back to sign up")}
                     </button>
                 </form>
             )}

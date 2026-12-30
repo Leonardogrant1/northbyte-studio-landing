@@ -22,7 +22,7 @@ function berlinOffset(ms: number): number {
 }
 
 /** Beginn eines Monats (month 1-12, darf über 12 hinauslaufen) um 00:00 Berlin als UTC-ms. */
-function monthStartMs(year: number, month: number): number {
+export function monthStartMs(year: number, month: number): number {
   const wall = Date.UTC(year, month - 1, 1);
   // Zwei Durchläufe, damit der Offset am Zielzeitpunkt gilt (Zeitumstellung liegt nie am 1.).
   let ms = wall - berlinOffset(wall);
@@ -34,6 +34,12 @@ function monthStartMs(year: number, month: number): number {
 export function berlinMonth(ms: number): { year: number; month: number } {
   const { year, month } = berlinParts(ms);
   return { year, month };
+}
+
+/** Berliner Kalendertag, nur zum Vergleichen. */
+export function berlinDay(ms: number): string {
+  const { year, month, day } = berlinParts(ms);
+  return `${year}-${month}-${day}`;
 }
 
 /** Liegt der Zeitpunkt genau auf dem 1. eines Monats, 00:00 Berlin? */

@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useState, useSyncExternalStore } from "react";
 import { useConvexAuth, useQuery, useMutation } from "convex/react";
 import { ConvexError } from "convex/values";
 import { Loader2, Pencil, Plus, Trash2, X } from "lucide-react";
@@ -11,6 +11,7 @@ import { DateRangePicker } from "@/components/admin/DateRangePicker";
 import { EnvironmentSwitch } from "@/components/admin/EnvironmentSwitch";
 import { useAffiliateEnvironment } from "@/hooks/useAffiliateEnvironment";
 import { AffiliateCard } from "@/components/admin/AffiliateCard";
+import { BillingDialog, BillingLink } from "@/components/admin/BillingDialog";
 import { AffiliateShareChart } from "@/components/admin/AffiliateShareChart";
 import { AppChipSelector, AppOption } from "@/components/admin/AppChipSelector";
 import { RenewalToggle } from "@/components/admin/RenewalToggle";
@@ -20,6 +21,8 @@ function todayIso() {
     const d = new Date();
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
+
+const noSubscription = () => () => {};
 
 function isoToStartOfDayMs(iso: string): number {
     const [y, m, d] = iso.split("-").map(Number);
@@ -287,6 +290,8 @@ function EditAffiliateDialog({ row, apps, onClose }: { row: AffiliateRow; apps: 
 export default function AffiliatesAdminPage() {
     const { isAuthenticated } = useConvexAuth();
 
+    // „Heute“ kennt nur der Browser: Der Server hat eine andere Zeitzone, sein HTML enthält deshalb keinen Zeitraum
+    const isHydrated = useSyncExternalStore(noSubscription, () => true, () => false);
     const today = todayIso();
     const defaultFrom = (() => {
         const d = new Date();
@@ -327,6 +332,7 @@ export default function AffiliatesAdminPage() {
 
     const [creating, setCreating] = useState(false);
     const [editing, setEditing] = useState<AffiliateRow | null>(null);
+    const [billing, setBilling] = useState<AffiliateRow | null>(null);
 
     const handleDelete = async (row: AffiliateRow) => {
         if (!window.confirm(`Affiliate "${row.name}" (${row.affiliateCode}) endgültig löschen? Alle Referrals, Verlängerungen und Link-Aufrufe werden mitgelöscht.`)) return;
@@ -357,7 +363,11 @@ export default function AffiliatesAdminPage() {
                     </button>
                 </div>
                 <div className="flex flex-wrap items-center gap-2.5 sm:gap-3">
-                    <DateRangePicker stretch from={from} to={to} onChange={(f, t) => { setFrom(f); setTo(t); }} />
+                    {isHydrated ? (
+                        <DateRangePicker stretch from={from} to={to} onChange={(f, t) => { setFrom(f); setTo(t); }} />
+                    ) : (
+                        <span aria-hidden className="h-8 w-[172px] rounded-full bg-accent max-sm:h-11 max-sm:w-full max-sm:rounded-xl" />
+                    )}
                     <select
                         aria-label="Nach App filtern"
                         value={appFilter}
@@ -409,6 +419,7 @@ export default function AffiliatesAdminPage() {
                             row={row}
                             appNames={row.appIds.map(appName)}
                             onEdit={() => setEditing(row)}
+                            onBilling={() => setBilling(row)}
                             onDelete={() => handleDelete(row)}
                         />
                     ))}
@@ -424,6 +435,7 @@ export default function AffiliatesAdminPage() {
                                 <th className="text-left px-4 py-3 text-secondary font-medium">Typ</th>
                                 <th className="text-right px-4 py-3 text-secondary font-medium">Betrag</th>
                                 <th className="text-left px-4 py-3 text-secondary font-medium">Status</th>
+                                <th className="text-left px-4 py-3 text-secondary font-medium">Abrechnung</th>
                                 <th className="text-right px-4 py-3 text-secondary font-medium">Views</th>
                                 <th className="text-right px-4 py-3 text-secondary font-medium">Store-Klicks</th>
                                 <th className="text-right px-4 py-3 text-secondary font-medium">CTR</th>
@@ -473,6 +485,9 @@ export default function AffiliatesAdminPage() {
                                             {row.isActive ? "Aktiv" : "Inaktiv"}
                                         </span>
                                     </td>
+                                    <td className="px-4">
+                                        <BillingLink row={row} onClick={() => setBilling(row)} />
+                                    </td>
                                     <td className="px-4 py-3 text-right text-primary">{row.stats.linkViews}</td>
                                     <td className="px-4 py-3 text-right text-primary">{row.stats.storeClicks}</td>
                                     <td className="px-4 py-3 text-right text-primary">{row.stats.clickThroughRate.toFixed(1)}%</td>
@@ -520,6 +535,7 @@ export default function AffiliatesAdminPage() {
 
             {creating && <CreateFlatDialog apps={apps} onClose={() => setCreating(false)} />}
             {editing && <EditAffiliateDialog row={editing} apps={apps} onClose={() => setEditing(null)} />}
+            {billing && <BillingDialog row={billing} onClose={() => setBilling(null)} />}
         </div>
     );
 }

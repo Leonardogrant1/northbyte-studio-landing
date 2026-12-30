@@ -1,5 +1,6 @@
 import { clerkMiddleware, createRouteMatcher } from "@clerk/nextjs/server";
 import { NextResponse } from "next/server";
+import { loginPath, safeTarget } from "@/lib/admin-routes";
 
 const isAdminRoute = createRouteMatcher(["/admin(.*)"]);
 const isAdminLoginRoute = createRouteMatcher(["/admin/login"]);
@@ -19,14 +20,18 @@ export default clerkMiddleware(async (auth, req) => {
 
         // If not authenticated and not on login or signup page, redirect to login
         if (!userId && !isAdminLoginRoute(req) && !isAdminSignupRoute(req)) {
-            const loginUrl = new URL("/admin/login", req.url);
+            const target = req.nextUrl.clone();
+            // Interne Angaben von Clerk gehören nicht ins gemerkte Ziel
+            for (const key of [...target.searchParams.keys()]) if (key.startsWith("__clerk")) target.searchParams.delete(key);
+            const loginUrl = new URL(loginPath(target.pathname + target.search), req.url);
             return NextResponse.redirect(loginUrl);
         }
 
 
         // If authenticated and on login or signup page, redirect to admin dashboard
         if (userId && (isAdminLoginRoute(req) || isAdminSignupRoute(req))) {
-            const adminUrl = new URL("/admin", req.url);
+            const next = safeTarget(req.nextUrl.searchParams.get("next"));
+            const adminUrl = new URL(next ?? "/admin", req.url);
             return NextResponse.redirect(adminUrl);
         }
 

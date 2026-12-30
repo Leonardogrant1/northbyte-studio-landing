@@ -135,9 +135,26 @@ describe("Kein zweites Affiliate-Profil", () => {
       data: "Diese Person hat schon ein Affiliate-Profil. Bitte dort bearbeiten.",
     });
     expect(await snapshot(t)).toEqual(before);
-    // Andere Rolle sowie User ohne Profil gehen weiter
-    await create("lena@x.de", "support");
-    await create("o@x.de", "affiliate");
+    // Für eine andere Rolle gilt der allgemeine Text
+    await expect(create("lena@x.de", "support")).rejects.toMatchObject({
+      data: "Diese Person hat schon einen Zugang als Affiliate. Eine neue Einladung kann sie nicht annehmen.",
+    });
+    expect(await snapshot(t)).toEqual(before);
+  });
+
+  test.each(["admin", "creator", "affiliate", "support"] as const)("wer schon einen Zugang hat, bekommt keine Einladung als %s", async (role) => {
+    const { t } = await seed();
+    const before = await snapshot(t);
+    const create = (email: string) =>
+      t.withIdentity({ subject: "admin" }).mutation(api.user_invites.mutations.create, { email, role, affiliateCode: role === "affiliate" ? "NEW" : undefined });
+    for (const [email, has] of [[" O@X.de ", "Creator"], ["a@x.de", "Admin"]]) {
+      await expect(create(email)).rejects.toMatchObject({
+        data: `Diese Person hat schon einen Zugang als ${has}. Eine neue Einladung kann sie nicht annehmen.`,
+      });
+    }
+    expect(await snapshot(t)).toEqual(before);
+    // Alle anderen wie bisher
+    await create("neu@x.de");
   });
 
   test("Annehmen einer Affiliate-Einladung mit vorhandenem Profil: Fehler, nichts geändert", async () => {
@@ -145,7 +162,14 @@ describe("Kein zweites Affiliate-Profil", () => {
     await profileFor(t, "aff-clerk", "aff@x.de");
     const before = await snapshot(t);
     await expect(accept(t, inviteId)).rejects.toMatchObject({
-      data: "Du hast schon ein Affiliate-Profil. Bitte wende dich an NorthByte Studio.",
+      data: {
+        message: "Du hast schon ein Affiliate-Profil. Bitte wende dich an NorthByte Studio.",
+        messages: {
+          de: "Du hast schon ein Affiliate-Profil. Bitte wende dich an NorthByte Studio.",
+          en: "You already have an affiliate profile. Please contact NorthByte Studio.",
+        },
+        fields: [],
+      },
     });
     expect(await snapshot(t)).toEqual(before);
   });
@@ -163,5 +187,101 @@ describe("Kein zweites Affiliate-Profil", () => {
     const { t, inviteId } = await seed();
     await t.run((ctx) => ctx.db.insert("users", { clerkId: "aff-clerk", email: "aff@x.de", type: "creator", createdAt: 1, updatedAt: 1 }));
     expect((await accept(t, inviteId))?.affiliateCode).toBe("AFF1");
+  });
+});
+
+describe("Offene Einladung nach dem Anmelden annehmen", () => {
+  const claimAs = (t: ReturnType<typeof convexTest>, inviteId: any, identity: Record<string, unknown> = {}, args = {}) =>
+    t.withIdentity({ subject: "aff-clerk", email: "aff@x.de", emailVerified: true, ...identity })
+      .mutation(api.users.mutations.createUserFromInvite, { inviteId, onlyNew: true, ...args });
+  const all = (t: ReturnType<typeof convexTest>) => t.run(async (ctx) => ({
+    users: await ctx.db.query("users").collect(), invites: await ctx.db.query("user_invites").collect(),
+    profiles: await ctx.db.query("affiliate_profiles").collect(), apps: await ctx.db.query("user_app_assignments").collect(),
+  }));
+
+  test.each(["admin", "creator", "affiliate", "support"] as const)("neuer User als %s, Schreibweise der E-Mail egal", async (role) => {
+    const { t, inviteId } = await seed();
+    await t.run((ctx) => ctx.db.patch(inviteId, { role }));
+    const userId = await claimAs(t, inviteId, { email: "AFF@x.de" }, { name: "Lena" });
+    const after = await all(t);
+    expect(after.users.find((u) => u._id === userId)).toMatchObject({ clerkId: "aff-clerk", type: role, name: "Lena" });
+    expect(after.invites[0].usedAt).toBeDefined();
+    expect(after.profiles).toHaveLength(role === "affiliate" ? 1 : 0);
+  });
+
+  test("fremde, fehlende oder unbestätigte Adresse und ohne Login: nichts geändert", async () => {
+    const { t, inviteId } = await seed();
+    const before = await all(t);
+    for (const identity of [{ email: "fremd@x.de" }, { email: undefined }]) await expect(claimAs(t, inviteId, identity)).rejects.toThrow("not issued to your account");
+    await expect(claimAs(t, inviteId, { emailVerified: false })).rejects.toMatchObject({ data: { messages: { en: "Please confirm your email address first." } } });
+    await expect(t.mutation(api.users.mutations.createUserFromInvite, { inviteId })).rejects.toThrow("Unauthenticated");
+    expect(await all(t)).toEqual(before);
+  });
+
+  test("zwei Tabs oder Registrierung und Anmeldung zugleich: ein User, ein Profil, kein Fehler", async () => {
+    const { t, inviteId } = await seed();
+    const [a, b] = await Promise.all([claimAs(t, inviteId), claimAs(t, inviteId)]);
+    const after = await all(t);
+    // Die Registrierung schickt kein onlyNew
+    const c = await claimAs(t, inviteId, {}, { onlyNew: undefined, name: "Neu" });
+    expect(new Set([a, b, c]).size).toBe(1);
+    expect(await all(t)).toEqual(after);
+    expect(after.users).toHaveLength(3);
+    expect(after.profiles).toHaveLength(1);
+  });
+
+  test("schon benutzte Einladung: für alle anderen weiter ein Fehler", async () => {
+    const { t, inviteId } = await seed({ used: true });
+    await expect(claimAs(t, inviteId)).rejects.toThrow("already been used");
+    await t.run((ctx) => ctx.db.patch(inviteId, { email: "sonst@x.de" }));
+    await expect(claimAs(t, inviteId, { subject: "other", email: "o@x.de" })).rejects.toThrow();
+  });
+
+  test("wer schon ein User ist, bleibt mit onlyNew unverändert, die Einladung bleibt offen", async () => {
+    const { t, inviteId } = await seed();
+    const id = await t.run((ctx) => ctx.db.insert("users", { clerkId: "aff-clerk", email: "aff@x.de", type: "creator", createdAt: 1, updatedAt: 1 }));
+    const before = await all(t);
+    expect(await claimAs(t, inviteId)).toBe(id);
+    expect(await all(t)).toEqual(before);
+  });
+});
+
+describe("Öffentliche Abfragen der Registrierung geben nur das Nötige heraus", () => {
+  async function full() {
+    const t = convexTest(schema, modules);
+    const inviteId = await t.run(async (ctx) => {
+      const invitedBy = await ctx.db.insert("users", { clerkId: "admin", email: "a@x.de", type: "admin", createdAt: 1, updatedAt: 1 });
+      const appId = await ctx.db.insert("apps", { name: "App", tagline: "", slug: "app", description: "", status: "live" });
+      const invite = {
+        role: "affiliate" as const, invitedBy, affiliateCode: "AFF1", commissionType: "percentage" as const, commissionAmount: 25,
+        appIds: [appId], aiLabVisible: true, commissionOnRenewals: true, language: "en" as const,
+      };
+      await ctx.db.insert("user_invites", { ...invite, email: "aff@x.de", createdAt: 1, token: "alt" });
+      await ctx.db.insert("user_invites", { ...invite, email: "aff@x.de", createdAt: 9, token: "benutzt", usedAt: 9 });
+      return await ctx.db.insert("user_invites", { ...invite, email: "aff@x.de", createdAt: 5, token: "tok" });
+    });
+    return { t, inviteId };
+  }
+
+  // toStrictEqual: Jedes weitere Feld fällt hier auf, auch eines, das erst später ins Schema kommt
+  test("per E-Mail: nur ID und Rolle der neuesten offenen Einladung", async () => {
+    const { t, inviteId } = await full();
+    expect(await t.query(api.user_invites.queries.getOpenInviteByEmail, { email: "AFF@x.de" })).toStrictEqual({ _id: inviteId, role: "affiliate" });
+    expect(await t.query(api.user_invites.queries.getOpenInviteByEmail, { email: "niemand@x.de" })).toBeNull();
+  });
+  test("per Token: dazu die E-Mail für das Formular", async () => {
+    const { t, inviteId } = await full();
+    expect(await t.query(api.user_invites.queries.getByToken, { token: "tok" })).toStrictEqual({ _id: inviteId, email: "aff@x.de", role: "affiliate" });
+    for (const token of ["benutzt", "falsch"]) expect(await t.query(api.user_invites.queries.getByToken, { token })).toBeNull();
+  });
+  test("mit der gekürzten Antwort lässt sich die Einladung annehmen, alles andere kommt vom Server", async () => {
+    const { t } = await full();
+    const invite = await t.query(api.user_invites.queries.getOpenInviteByEmail, { email: "aff@x.de" });
+    expect(await accept(t, invite!._id)).toMatchObject({ affiliateCode: "AFF1", commissionAmount: 25, commissionOnRenewals: true });
+  });
+  test("Admins sehen in der Liste weiter alles", async () => {
+    const { t, inviteId } = await full();
+    const list = await t.withIdentity({ subject: "admin" }).query(api.user_invites.queries.getAll, {});
+    expect(list?.find((i) => i._id === inviteId)).toMatchObject({ token: "tok", affiliateCode: "AFF1", commissionAmount: 25, language: "en" });
   });
 });

@@ -1,6 +1,7 @@
 import { mutation } from "../_generated/server";
 import { ConvexError, v } from "convex/values";
 import { requireAdmin } from "../lib/auth";
+import { ROLES } from "./mailText";
 
 // Admin-only — create a new invite.
 export const create = mutation({
@@ -14,6 +15,7 @@ export const create = mutation({
     appIds: v.optional(v.array(v.id("apps"))),
     aiLabVisible: v.optional(v.boolean()),
     commissionOnRenewals: v.optional(v.boolean()),
+    language: v.optional(v.union(v.literal("de"), v.literal("en"))),
   },
   handler: async (ctx, args) => {
     const identity = await ctx.auth.getUserIdentity();
@@ -29,10 +31,10 @@ export const create = mutation({
       throw new Error("Ein Affiliate-Code ist für Affiliate-Einladungen erforderlich.");
     }
 
-    // Pro Person höchstens ein Affiliate-Profil. E-Mails kommen von Clerk und können Großbuchstaben enthalten.
+    // Wer schon einen Zugang hat, kann keine Einladung annehmen. E-Mails kommen von Clerk und können Großbuchstaben enthalten.
+    const email = args.email.trim().toLowerCase();
+    const users = (await ctx.db.query("users").collect()).filter((u) => u.email?.trim().toLowerCase() === email);
     if (args.role === "affiliate") {
-      const email = args.email.trim().toLowerCase();
-      const users = (await ctx.db.query("users").collect()).filter((u) => u.email?.trim().toLowerCase() === email);
       for (const user of users) {
         const profile = await ctx.db
           .query("affiliate_profiles")
@@ -40,6 +42,9 @@ export const create = mutation({
           .first();
         if (profile) throw new ConvexError("Diese Person hat schon ein Affiliate-Profil. Bitte dort bearbeiten.");
       }
+    }
+    if (users.length > 0) {
+      throw new ConvexError(`Diese Person hat schon einen Zugang als ${ROLES[users[0].type]}. Eine neue Einladung kann sie nicht annehmen.`);
     }
 
     // Check if affiliate code is already taken (in profiles or in open invites)
@@ -78,6 +83,7 @@ export const create = mutation({
       aiLabVisible: args.aiLabVisible,
       // Nur bei Affiliate-Einladungen sinnvoll; sonst nie speichern
       commissionOnRenewals: args.role === "affiliate" ? args.commissionOnRenewals : undefined,
+      language: args.language,
     });
   },
 });

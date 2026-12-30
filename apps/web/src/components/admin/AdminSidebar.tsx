@@ -2,15 +2,19 @@
 
 import Link from "next/link";
 import { usePathname, useParams, useSearchParams } from "next/navigation";
-import { BarChart2, Bug, Lightbulb, AppWindow, Image, FlaskConical, FileEdit, Users, AtSign, Bot, LayoutList, TrendingUp, LayoutDashboard, Headphones, UserCheck, Percent } from "lucide-react";
+import { BarChart2, Bug, Lightbulb, AppWindow, Image, FlaskConical, FileEdit, Users, AtSign, Bot, LayoutList, TrendingUp, LayoutDashboard, Headphones, UserCheck, Percent, Wallet, FileText, Settings } from "lucide-react";
 import { Suspense } from "react";
+import { useAffiliateData } from "@/components/affiliate/AffiliateData";
 import { useCurrentUser } from "@/hooks/useCurrentUser";
+import { useLanguage } from "@/hooks/useLanguage";
 
 function AdminSidebarInner({ onNavigate }: { onNavigate: () => void }) {
     const pathname = usePathname();
     const params = useParams();
     const searchParams = useSearchParams();
     const user = useCurrentUser();
+    const { t } = useLanguage();
+    const { newDocuments, dataMissing } = useAffiliateData();
 
     const appIdFromRoute = params?.appId as string | undefined;
     const appIdFromQuery = searchParams.get("app");
@@ -141,6 +145,15 @@ function AdminSidebarInner({ onNavigate }: { onNavigate: () => void }) {
             creatorOnly: false,
         },
         {
+            label: "Payments",
+            icon: Wallet,
+            href: "/admin/payments",
+            isActive: pathname === "/admin/payments",
+            adminOnly: true,
+            affiliateOnly: false,
+            creatorOnly: false,
+        },
+        {
             label: "Dashboard",
             icon: TrendingUp,
             href: "/admin/affiliate",
@@ -148,6 +161,36 @@ function AdminSidebarInner({ onNavigate }: { onNavigate: () => void }) {
             adminOnly: false,
             affiliateOnly: true,
             creatorOnly: false,
+        },
+        {
+            label: t("Dokumente", "Documents"),
+            icon: FileText,
+            href: "/admin/affiliate/documents",
+            isActive: pathname === "/admin/affiliate/documents",
+            adminOnly: false,
+            affiliateOnly: true,
+            creatorOnly: false,
+            badge: newDocuments > 0 && (
+                <span className="ml-auto rounded-full bg-accent px-2 text-xs font-bold leading-5 text-background">
+                    <span aria-hidden>{newDocuments}</span>
+                    <span className="sr-only">{newDocuments === 1 ? t("1 neues Dokument", "1 new document") : `${newDocuments} ${t("neue Dokumente", "new documents")}`}</span>
+                </span>
+            ),
+        },
+        {
+            label: t("Einstellungen", "Settings"),
+            icon: Settings,
+            href: "/admin/affiliate/settings",
+            isActive: pathname === "/admin/affiliate/settings",
+            adminOnly: false,
+            affiliateOnly: true,
+            creatorOnly: false,
+            badge: dataMissing && (
+                <span className="ml-auto">
+                    <span aria-hidden className="block h-2.5 w-2.5 rounded-full bg-amber-400" />
+                    <span className="sr-only">{t("Abrechnungsdaten fehlen", "Billing details missing")}</span>
+                </span>
+            ),
         },
         {
             label: "Dashboard",
@@ -184,7 +227,7 @@ function AdminSidebarInner({ onNavigate }: { onNavigate: () => void }) {
 
     return (
         <nav className="space-y-1">
-            {tabs.map(({ label, icon: Icon, href, isActive }) => (
+            {tabs.map(({ label, icon: Icon, href, isActive, badge }) => (
                 <Link
                     key={href}
                     href={href}
@@ -198,6 +241,7 @@ function AdminSidebarInner({ onNavigate }: { onNavigate: () => void }) {
                 >
                     <Icon size={18} />
                     <span>{label}</span>
+                    {badge}
                 </Link>
             ))}
         </nav>

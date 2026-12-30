@@ -8,9 +8,6 @@ export const getCurrentUser = query({
   args: {},
   handler: async (ctx) => {
     const identity = await ctx.auth.getUserIdentity();
-
-    console.log("identity", identity);
-
     if (!identity) return null;
 
     const user = await ctx.db

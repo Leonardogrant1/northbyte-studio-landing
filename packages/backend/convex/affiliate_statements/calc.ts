@@ -1,6 +1,9 @@
 // Saldo-Regel: Zeile = heute geschuldete Provision - bereits verbuchte Provision. Reine Funktionen, alle Beträge in Cent.
 import { START_MS } from "./period";
 
+/** Name einer gelöschten App in den Ansichten. Die Web-App übersetzt genau diesen Text für englische Affiliates. */
+export const UNKNOWN_APP = "Unbekannte App";
+
 export type PaymentFact = {
   key: string; isRenewal: boolean; appId: string; paidAt: number;
   price: number; taxPercentage?: number; storeCommissionPercentage?: number;

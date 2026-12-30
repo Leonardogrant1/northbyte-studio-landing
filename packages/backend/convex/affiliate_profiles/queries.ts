@@ -1,5 +1,7 @@
 import { query } from "../_generated/server";
+import { Doc } from "../_generated/dataModel";
 import { v } from "convex/values";
+import { isBillingComplete } from "../affiliate_billing/queries";
 import { commissionForPayment, computeStats } from "./stats";
 import { getCaller } from "../lib/auth";
 
@@ -50,7 +52,7 @@ export const getMyStats = query({
       cancelRate: _cancelRate,
       refundRate: _refundRate,
       ...affiliateVisible
-    } = computeStats(profile, allReferrals, allRenewals, allLeads, args);
+    } = computeStats(profile, allReferrals, allRenewals, allLeads, { ...args, excludeBlocked: true });
     return affiliateVisible;
   },
 });
@@ -96,6 +98,7 @@ export const getMyPayments = query({
         paidAt,
         isRenewal,
         isRefunded: payment.refundedAt !== undefined,
+        isBlocked: payment.blocked !== undefined, // die Begründung ist nur für Admins
         commission: commissionForPayment(profile, payment),
       })),
     );
@@ -116,10 +119,14 @@ export const getMyProfile = query({
 
     if (!user) return null;
 
-    return await ctx.db
+    const profile = await ctx.db
       .query("affiliate_profiles")
       .withIndex("by_user", (q) => q.eq("userId", user._id))
       .first();
+    if (!profile) return null;
+    // Der offene Minusbetrag ist nur für Admins
+    const { openBalanceEurCents: _openBalanceEurCents, openBalanceEndMs: _openBalanceEndMs, ...visible } = profile;
+    return visible;
   },
 });
 
@@ -162,6 +169,15 @@ export const getAllWithStats = query({
     if (!caller || caller.type !== "admin") return null;
 
     const profiles = await ctx.db.query("affiliate_profiles").collect();
+    // Alle auf einmal statt je Zeile; hinaus geht nur, ob sie vollständig sind
+    const billing = new Map((await ctx.db.query("affiliate_billing").collect()).map((b) => [b.affiliateId, b]));
+    // Eine reine Pauschale wird nicht hier abgerechnet; frühere Provisionen eines umgestellten Affiliates schon
+    const billingState = (profile: Doc<"affiliate_profiles">, payments: (Doc<"affiliate_referral"> | Doc<"affiliate_renewal">)[]) => {
+      const row = billing.get(profile._id);
+      if (row) return isBillingComplete(row) ? "complete" as const : "incomplete" as const;
+      const earned = payments.some((p) => (p.environment ?? "PRODUCTION") === "PRODUCTION" && commissionForPayment(profile, { ...p, blocked: undefined }) > 0);
+      return profile.commissionType === "flat" && !earned ? "not_needed" as const : "missing" as const;
+    };
 
     return await Promise.all(
       profiles.map(async (profile) => {
@@ -196,7 +212,8 @@ export const getAllWithStats = query({
           isActive: profile.isActive,
           isStandalone: profile.userId === undefined,
           appIds: profile.appIds ?? [],
-          stats: computeStats(profile, referrals, renewals, leads, args),
+          billingState: billingState(profile, [...referrals, ...renewals]),
+          stats: computeStats(profile, referrals, renewals, leads, { ...args, excludeBlocked: false }),
         };
       }),
     );

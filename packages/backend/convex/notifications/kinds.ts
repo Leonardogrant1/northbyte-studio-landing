@@ -11,6 +11,7 @@ export const NOTIFICATION_KINDS = {
   affiliate_payment: { label: "Neue Zahlungen", roles: ["admin", "affiliate"] },
   affiliate_trial: { label: "Neue Testphasen", roles: ["affiliate"] },
   affiliate_refund: { label: "Rückerstattungen", roles: ["affiliate"] },
+  affiliate_statement: { label: "Abrechnungen", roles: ["admin", "affiliate"] },
 } as const satisfies Record<string, { label: string; roles: readonly Role[] }>;
 
 export type NotificationKind = keyof typeof NOTIFICATION_KINDS;

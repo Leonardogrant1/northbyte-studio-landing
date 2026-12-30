@@ -2,6 +2,7 @@
 
 import { useState, useRef, useEffect } from "react"
 import { ChevronLeft, ChevronRight } from "lucide-react"
+import type { Language } from "@/lib/i18n"
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -13,16 +14,30 @@ export interface DateRangePickerProps {
     onChange: (from: string, to: string) => void
     /** Auf dem Handy volle Breite */
     stretch?: boolean
+    /** Ohne Angabe die bisherige Darstellung der Admin-Seiten: englische Texte, Tag mit Punkt */
+    language?: Language
 }
 
 // ─── Date utilities ───────────────────────────────────────────────────────────
 
-const MONTH_FULL = [
-    "January", "February", "March", "April", "May", "June",
-    "July", "August", "September", "October", "November", "December",
-]
-const MONTH_SHORT = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
-const WD_LABELS = ["M", "T", "W", "T", "F", "S", "S"]
+const TEXT = {
+    en: {
+        months: ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"],
+        monthsShort: ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"],
+        weekdays: ["M", "T", "W", "T", "F", "S", "S"],
+        tabs: { presets: "Presets", days: "Days", weeks: "Weeks", months: "Months", range: "Range" },
+        presets: ["Last 7 Days", "Last 30 Days", "Last 90 Days", "Last Week", "Last Month", "Year to Date", "All Time"],
+        previous: "Previous period", next: "Next period", start: "Start Date", end: "End Date", cancel: "Cancel", apply: "Apply",
+    },
+    de: {
+        months: ["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember"],
+        monthsShort: ["Jan.", "Feb.", "März", "Apr.", "Mai", "Juni", "Juli", "Aug.", "Sep.", "Okt.", "Nov.", "Dez."],
+        weekdays: ["M", "D", "M", "D", "F", "S", "S"],
+        tabs: { presets: "Auswahl", days: "Tage", weeks: "Wochen", months: "Monate", range: "Zeitraum" },
+        presets: ["Letzte 7 Tage", "Letzte 30 Tage", "Letzte 90 Tage", "Letzte Woche", "Letzter Monat", "Dieses Jahr", "Gesamt"],
+        previous: "Vorheriger Zeitraum", next: "Nächster Zeitraum", start: "Beginn", end: "Ende", cancel: "Abbrechen", apply: "Übernehmen",
+    },
+}
 
 function pad(n: number) { return String(n).padStart(2, "0") }
 
@@ -68,16 +83,19 @@ function firstWeekdayOfMonth(y: number, m: number): number {
     return (new Date(y, m, 1).getDay() + 6) % 7 // Mon=0
 }
 
-function displayDate(iso: string): string {
+function displayDate(iso: string, language?: Language): string {
     if (!iso) return "—"
     const [y, m, d] = parseIso(iso)
     const cy = new Date().getFullYear()
-    return `${d}. ${MONTH_SHORT[m]}${y !== cy ? ` ${y}` : ""}`
+    return `${d}${language === "en" ? "" : "."} ${TEXT[language ?? "en"].monthsShort[m]}${y !== cy ? ` ${y}` : ""}`
 }
 
-function toMMDDYYYY(iso: string): string {
-    if (!iso) return ""
+/** Datum im Reiter „Range“; ohne iso der Platzhalter. */
+function inputDate(iso: string, language?: Language): string {
+    if (!iso) return language === "de" ? "TT.MM.JJJJ" : language === "en" ? "DD MMM YYYY" : "MM/DD/YYYY"
     const [y, m, d] = parseIso(iso)
+    if (language === "de") return `${pad(d)}.${pad(m + 1)}.${y}`
+    if (language === "en") return `${pad(d)} ${TEXT.en.monthsShort[m]} ${y}`
     return `${pad(m + 1)}/${pad(d)}/${y}`
 }
 
@@ -110,26 +128,27 @@ function buildGrid(y: number, m: number): Cell[][] {
 
 // ─── Presets ──────────────────────────────────────────────────────────────────
 
-function buildPresets() {
+function buildPresets(labels: string[]) {
     const t = todayIso()
     const [y, m] = parseIso(t)
     const lm = m === 0 ? 11 : m - 1
     const ly = m === 0 ? y - 1 : y
     const mon = mondayOf(t)
     return [
-        { label: "Last 7 Days",   from: addDays(t, -6),                    to: t },
-        { label: "Last 30 Days",  from: addDays(t, -29),                   to: t },
-        { label: "Last 90 Days",  from: addDays(t, -89),                   to: t },
-        { label: "Last Week",     from: addDays(mon, -7),                  to: addDays(mon, -1) },
-        { label: "Last Month",    from: mkIso(ly, lm, 1),                  to: mkIso(ly, lm, daysInMonth(ly, lm)) },
-        { label: "Year to Date",  from: `${y}-01-01`,                      to: t },
-        { label: "All Time",      from: "2024-01-01",                      to: t },
+        { label: labels[0], from: addDays(t, -6),                    to: t },
+        { label: labels[1], from: addDays(t, -29),                   to: t },
+        { label: labels[2], from: addDays(t, -89),                   to: t },
+        { label: labels[3], from: addDays(mon, -7),                  to: addDays(mon, -1) },
+        { label: labels[4], from: mkIso(ly, lm, 1),                  to: mkIso(ly, lm, daysInMonth(ly, lm)) },
+        { label: labels[5], from: `${y}-01-01`,                      to: t },
+        { label: labels[6], from: "2024-01-01",                      to: t },
     ]
 }
 
 // ─── Component ────────────────────────────────────────────────────────────────
 
-export function DateRangePicker({ from, to, onChange, stretch = false }: DateRangePickerProps) {
+export function DateRangePicker({ from, to, onChange, stretch = false, language }: DateRangePickerProps) {
+    const text = TEXT[language ?? "en"]
     const [open, setOpen] = useState(false)
     const [tab, setTab] = useState<Tab>("presets")
 
@@ -191,7 +210,7 @@ export function DateRangePicker({ from, to, onChange, stretch = false }: DateRan
     }
 
     const grid = buildGrid(calY, calM)
-    const presets = buildPresets()
+    const presets = buildPresets(text.presets)
 
     // Range tab: effective range for highlight preview
     const effFrom = rFrom
@@ -211,7 +230,7 @@ export function DateRangePicker({ from, to, onChange, stretch = false }: DateRan
             >
                 <ChevronLeft size={15} />
             </button>
-            <span className="text-sm font-medium text-primary">{MONTH_FULL[calM]} {calY}</span>
+            <span className="text-sm font-medium text-primary">{text.months[calM]} {calY}</span>
             <button
                 onClick={() => navMonth(1)}
                 className="p-1 rounded-lg hover:bg-white/5 text-secondary hover:text-primary transition-colors"
@@ -223,7 +242,7 @@ export function DateRangePicker({ from, to, onChange, stretch = false }: DateRan
 
     const wdHeader = (
         <div className="grid grid-cols-7 mb-0.5">
-            {WD_LABELS.map((d, i) => (
+            {text.weekdays.map((d, i) => (
                 <div key={i} className="text-center text-[10px] font-medium text-secondary/60 py-1">{d}</div>
             ))}
         </div>
@@ -236,7 +255,7 @@ export function DateRangePicker({ from, to, onChange, stretch = false }: DateRan
                 <button
                     onClick={shiftPrev}
                     className="px-2.5 py-1.5 hover:bg-white/15 transition-colors"
-                    aria-label="Previous period"
+                    aria-label={text.previous}
                 >
                     <ChevronLeft size={14} strokeWidth={2.5} />
                 </button>
@@ -244,12 +263,12 @@ export function DateRangePicker({ from, to, onChange, stretch = false }: DateRan
                     onClick={() => setOpen(o => !o)}
                     className="flex-1 px-1.5 py-1.5 whitespace-nowrap"
                 >
-                    {displayDate(from)} – {displayDate(to)}
+                    {displayDate(from, language)} – {displayDate(to, language)}
                 </button>
                 <button
                     onClick={shiftNext}
                     className="px-2.5 py-1.5 hover:bg-white/15 transition-colors"
-                    aria-label="Next period"
+                    aria-label={text.next}
                 >
                     <ChevronRight size={14} strokeWidth={2.5} />
                 </button>
@@ -271,10 +290,7 @@ export function DateRangePicker({ from, to, onChange, stretch = false }: DateRan
                                 className={`flex-1 py-2.5 text-[11px] font-medium transition-colors relative
                                     ${tab === t ? "text-accent" : "text-secondary hover:text-primary"}`}
                             >
-                                {t === "presets" ? "Presets" :
-                                 t === "days"    ? "Days"    :
-                                 t === "weeks"   ? "Weeks"   :
-                                 t === "months"  ? "Months"  : "Range"}
+                                {text.tabs[t]}
                                 {tab === t && <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-accent" />}
                             </button>
                         ))}
@@ -296,7 +312,7 @@ export function DateRangePicker({ from, to, onChange, stretch = false }: DateRan
                                         >
                                             <span className="font-medium text-left">{p.label}</span>
                                             <span className={`text-[11px] ml-3 shrink-0 ${active ? "text-background/75" : "text-secondary"}`}>
-                                                {displayDate(p.from)} – {displayDate(p.to)}
+                                                {displayDate(p.from, language)} – {displayDate(p.to, language)}
                                             </span>
                                         </button>
                                     )
@@ -386,7 +402,7 @@ export function DateRangePicker({ from, to, onChange, stretch = false }: DateRan
                                     </button>
                                 </div>
                                 <div className="grid grid-cols-3 gap-1.5">
-                                    {MONTH_SHORT.map((mn, mi) => {
+                                    {text.monthsShort.map((mn, mi) => {
                                         const mFrom = mkIso(mYear, mi, 1)
                                         const mTo   = mkIso(mYear, mi, daysInMonth(mYear, mi))
                                         const sel   = from === mFrom && to === mTo
@@ -420,19 +436,19 @@ export function DateRangePicker({ from, to, onChange, stretch = false }: DateRan
                                 {/* Date input display */}
                                 <div className="flex gap-2 mb-3">
                                     <div className="flex-1">
-                                        <p className="text-[10px] text-secondary mb-1">Start Date</p>
+                                        <p className="text-[10px] text-secondary mb-1">{text.start}</p>
                                         <div className={`border rounded-lg px-2 py-1.5 text-xs bg-surface2/50 transition-colors
                                             ${picking === "start" ? "border-accent text-primary" : "border-border text-primary"}`}
                                         >
-                                            {rFrom ? toMMDDYYYY(rFrom) : <span className="text-secondary/40">MM/DD/YYYY</span>}
+                                            {rFrom ? inputDate(rFrom, language) : <span className="text-secondary/40">{inputDate("", language)}</span>}
                                         </div>
                                     </div>
                                     <div className="flex-1">
-                                        <p className="text-[10px] text-secondary mb-1">End Date</p>
+                                        <p className="text-[10px] text-secondary mb-1">{text.end}</p>
                                         <div className={`border rounded-lg px-2 py-1.5 text-xs bg-surface2/50 transition-colors
                                             ${picking === "end" ? "border-accent text-primary" : "border-border text-primary"}`}
                                         >
-                                            {rTo ? toMMDDYYYY(rTo) : <span className="text-secondary/40">MM/DD/YYYY</span>}
+                                            {rTo ? inputDate(rTo, language) : <span className="text-secondary/40">{inputDate("", language)}</span>}
                                         </div>
                                     </div>
                                 </div>
@@ -492,14 +508,14 @@ export function DateRangePicker({ from, to, onChange, stretch = false }: DateRan
                                         onClick={() => { setRFrom(from); setRTo(to); setPicking("start"); setHovered(null); setOpen(false) }}
                                         className="flex-1 py-1.5 text-xs text-secondary border border-border rounded-lg hover:text-primary transition-colors"
                                     >
-                                        Cancel
+                                        {text.cancel}
                                     </button>
                                     <button
                                         onClick={() => { if (rFrom && rTo) { onChange(rFrom, rTo); setOpen(false) } }}
                                         disabled={!rFrom || !rTo}
                                         className="flex-1 py-1.5 text-xs bg-accent text-background rounded-lg disabled:opacity-40 hover:bg-accent/90 transition-colors font-medium"
                                     >
-                                        Apply
+                                        {text.apply}
                                     </button>
                                 </div>
                             </>

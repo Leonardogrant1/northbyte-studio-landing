@@ -2,6 +2,16 @@ import type { Id } from "@repo/backend/convex/_generated/dataModel";
 
 export type CommissionType = "percentage" | "fixed" | "flat";
 
+export type BillingState = "complete" | "incomplete" | "missing" | "not_needed";
+
+/** Stand der Abrechnungsdaten auf einen Blick. */
+export const BILLING_STATES: Record<BillingState, { label: string; dot: string; text: string }> = {
+    complete: { label: "Vollständig", dot: "bg-green-400", text: "text-green-300" },
+    incomplete: { label: "Unvollständig", dot: "bg-amber-400", text: "text-amber-300" },
+    missing: { label: "Fehlen", dot: "bg-orange-400", text: "text-orange-300" },
+    not_needed: { label: "Nicht nötig", dot: "bg-secondary", text: "text-secondary" },
+};
+
 export interface AffiliateRow {
     appIds: Id<"apps">[];
     profileId: Id<"affiliate_profiles">;
@@ -13,6 +23,7 @@ export interface AffiliateRow {
     commissionOnRenewals: boolean;
     isActive: boolean;
     isStandalone: boolean;
+    billingState: BillingState;
     stats: {
         earned: number | null;
         revenue: number;

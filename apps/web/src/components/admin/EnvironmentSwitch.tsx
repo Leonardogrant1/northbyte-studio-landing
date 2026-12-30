@@ -1,3 +1,4 @@
+import { useLanguage } from "@/hooks/useLanguage";
 import type { AffiliateEnvironment } from "@/hooks/useAffiliateEnvironment";
 
 const OPTIONS: { value: AffiliateEnvironment; label: string; active: string }[] = [
@@ -12,8 +13,9 @@ interface EnvironmentSwitchProps {
 
 /** Umschalter zwischen echten Zahlungen und Testkäufen. */
 export function EnvironmentSwitch({ value, onChange }: EnvironmentSwitchProps) {
+    const { t } = useLanguage();
     return (
-        <div role="group" aria-label="Umgebung" className="flex shrink-0 rounded-xl border border-border bg-surface p-1">
+        <div role="group" aria-label={t("Umgebung", "Environment")} className="flex shrink-0 rounded-xl border border-border bg-surface p-1">
             {OPTIONS.map((option) => (
                 <button
                     key={option.value}

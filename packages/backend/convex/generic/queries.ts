@@ -11,6 +11,7 @@ const PROTECTED_TABLES: readonly TableNames[] = [
     "affiliate_statement",
     "affiliate_statement_item",
     "affiliate_statement_counter",
+    "affiliate_statement_run",
 ];
 
 function assertTableAllowed(table: string) {

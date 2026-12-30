@@ -2,6 +2,8 @@
 // Reine Funktionen ohne Convex- und Node-Importe: Web und Mobile nutzen dieselbe Datei.
 // Zahlungsdaten (IBAN, PayPal-Adresse, Kontoinhaber) dürfen nie in Meldungen oder Logs landen.
 
+import { isMailAddress } from "./email";
+
 export type TaxStatus = "regular" | "small_business" | "foreign_business" | "private";
 
 export type BillingInput = {
@@ -23,6 +25,12 @@ export type BillingInput = {
 };
 
 export type BillingError = { field: keyof BillingInput; message: { de: string; en: string } };
+
+/** Ablehnung beim Speichern, wenn die Daten seit dem Öffnen des Formulars neu gespeichert wurden. */
+export const BILLING_CHANGED = {
+  de: "Die Daten wurden inzwischen geändert. Bitte lade sie neu.",
+  en: "The data has been changed in the meantime. Please reload it.",
+};
 
 /** Eigenes Land des Ausstellers und Pflichtland für regular/small_business. */
 export const GERMANY = "DE";
@@ -83,13 +91,15 @@ export function isValidIban(raw: string): boolean {
 
 // Nur das Format: zwei Buchstaben (EL für Griechenland) plus 2 bis 12 Zeichen
 const VAT_ID_FORMAT = /^[A-Z]{2}[A-Z0-9]{2,12}$/;
+// Außerhalb der EU sieht die Nummer je Land anders aus, z.B. CHE-123.456.789
+const OTHER_VAT_ID_FORMAT = /^(?=.*\d)[A-Z0-9.-]{5,25}$/;
+const GERMAN_VAT_ID_FORMAT = /^DE\d{9}$/;
 const BIC_FORMAT = /^[A-Z]{4}[A-Z]{2}[A-Z0-9]{2}([A-Z0-9]{3})?$/;
 
 /** Format der USt-IdNr. (ohne Leerzeichen, groß geschrieben); keine Länderprüfung. */
 export function isValidVatIdFormat(vatId: string): boolean {
   return VAT_ID_FORMAT.test(vatId.replace(/\s+/g, "").toUpperCase());
 }
-const EMAIL_FORMAT = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
 function clean(v: string | undefined): string | undefined {
   const t = v?.trim();
@@ -175,7 +185,12 @@ export function validateBilling(raw: BillingInput): BillingError[] {
     }
   }
 
-  if (i.vatId && !isValidVatIdFormat(i.vatId)) {
+  if (i.vatId && (i.taxStatus === "regular" || i.taxStatus === "small_business")) {
+    // Sonst gälte nach einem Wechsel ins Inland die ausländische Nummer weiter
+    if (!GERMAN_VAT_ID_FORMAT.test(i.vatId)) {
+      errors.push(req("vatId", "Eine deutsche USt-IdNr. besteht aus DE und neun Ziffern.", "A German VAT ID consists of DE and nine digits."));
+    }
+  } else if (i.vatId && !(countryOk && !isEuCountry(i.country) ? OTHER_VAT_ID_FORMAT.test(i.vatId) : isValidVatIdFormat(i.vatId))) {
     errors.push(req("vatId", "Das Format der USt-IdNr. ist ungültig.", "The VAT ID format is invalid."));
   }
 
@@ -188,14 +203,14 @@ export function validateBilling(raw: BillingInput): BillingError[] {
       errors.push(req("bic", "Die BIC ist ungültig.", "The BIC is invalid."));
     }
   } else if (i.payoutMethod === "paypal") {
-    if (!i.paypalEmail || !EMAIL_FORMAT.test(i.paypalEmail)) {
+    if (!i.paypalEmail || !isMailAddress(i.paypalEmail)) {
       errors.push(req("paypalEmail", "Die PayPal-E-Mail ist ungültig.", "The PayPal email is invalid."));
     }
   } else {
     errors.push(req("payoutMethod", "Zahlungsweg fehlt.", "Payout method is missing."));
   }
 
-  if (i.contactEmail && !EMAIL_FORMAT.test(i.contactEmail)) {
+  if (i.contactEmail && !isMailAddress(i.contactEmail)) {
     errors.push(req("contactEmail", "Die Kontakt-E-Mail ist ungültig.", "The contact email is invalid."));
   }
 

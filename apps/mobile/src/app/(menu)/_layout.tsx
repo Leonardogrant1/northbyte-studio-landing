@@ -29,6 +29,9 @@ export default function MenuLayout() {
       <Drawer.Protected guard={isAdmin || user.type === "support"}>
         <Drawer.Screen name="tickets" options={withAppPicker} />
       </Drawer.Protected>
+      <Drawer.Protected guard={user.type === "affiliate"}>
+        <Drawer.Screen name="documents" />
+      </Drawer.Protected>
       <Drawer.Protected guard={isAdmin}>
         <Drawer.Screen name="affiliates" options={withAppPicker} />
         <Drawer.Screen name="bugs" options={withAppPicker} />

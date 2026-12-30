@@ -1,11 +1,14 @@
 import { mutation, MutationCtx } from "../_generated/server";
+import { internal } from "../_generated/api";
 import { Id } from "../_generated/dataModel";
 import { ConvexError, v } from "convex/values";
 import { requireAdmin, requireUser } from "../lib/auth";
 import { billingFields, issuerFields } from "../schema";
+import { onBillingSaved, withinDailyLimit } from "../affiliate_statements/events";
+import { maskedPayout } from "../affiliate_statements/issue";
 import { berlinMonth, isBerlinMonthStart } from "../affiliate_statements/period";
-import { getBilling } from "./queries";
-import { BillingInput, GERMANY, ISO_COUNTRIES, isValidVatIdFormat, normalizeBilling, validateBilling } from "./validate";
+import { getBilling, hasDraft, isIssuerUsed, issuerForPayment } from "./queries";
+import { BILLING_CHANGED, BillingInput, GERMANY, ISO_COUNTRIES, isValidVatIdFormat, normalizeBilling, validateBilling } from "./validate";
 
 type FieldError = { field: string; message: { de: string; en: string } };
 
@@ -15,41 +18,91 @@ function throwIfInvalid(fields: FieldError[]) {
   throw new ConvexError({ message: fields.map((f) => f.message.de).join(" "), fields });
 }
 
-/** Zustimmung wird nur eingetragen, wenn es noch keine gibt; eine vorhandene bleibt unverändert. */
+/** Ablehnung ohne Feldbezug; `message` bleibt für einfache Anzeigen deutsch. */
+const refusal = (messages: { de: string; en: string }) => new ConvexError({ message: messages.de, messages, fields: [] });
+
+/** Änderungen an Konto oder Kontaktadresse, die ein Affiliate am Tag selbst speichern kann: jede verschickt Warnungen. */
+const MAX_CHANGES_PER_DAY = 5;
+
+/** Vergleichswert für das Konto, auf das ausgezahlt wird; null ohne Konto. */
+function payoutKey(input: BillingInput): string | null {
+  const { payoutMethod, iban, paypalEmail } = normalizeBilling(input);
+  const account = payoutMethod === "iban" ? iban : paypalEmail?.toLowerCase();
+  return account ? `${payoutMethod}:${account}` : null;
+}
+
+/** Stand (updatedAt), mit dem das Formular geöffnet wurde; null: es gab noch keine Daten. Ohne Angabe keine Prüfung. */
+const expectedUpdatedAt = v.optional(v.union(v.number(), v.null()));
+
+/**
+ * Zustimmung wird nur eingetragen, wenn es noch keine gibt; eine vorhandene bleibt unverändert. `limited`: MAX_CHANGES_PER_DAY gilt.
+ * Liefert den neuen Stand (updatedAt).
+ */
 async function saveBilling(
   ctx: MutationCtx,
   profileId: Id<"affiliate_profiles">,
   input: BillingInput,
   consent: { by: Id<"users">; note?: string } | null,
-) {
+  limited: boolean,
+  expected: number | null | undefined,
+): Promise<number> {
+  const existing = await getBilling(ctx, profileId);
+  if (expected !== undefined && expected !== (existing?.updatedAt ?? null)) {
+    throw refusal(BILLING_CHANGED);
+  }
   const billing = normalizeBilling(input);
   throwIfInvalid(validateBilling(billing));
 
   const now = Date.now();
-  const existing = await getBilling(ctx, profileId);
+  const oldAccount = existing && payoutKey(existing);
+  const accountChanged = oldAccount !== null && oldAccount !== payoutKey(billing);
   const row = {
     // Entfallene Felder stehen hier als undefined, patch entfernt sie damit aus der Zeile
     ...billing,
     updatedAt: now,
+    ...(accountChanged ? { accountChangedAt: now } : {}),
     ...(consent && existing?.consentAt === undefined
       ? { consentAt: now, consentBy: consent.by, consentNote: consent.note }
       : {}),
   };
   if (existing) await ctx.db.patch(existing._id, row);
   else await ctx.db.insert("affiliate_billing", { affiliateId: profileId, ...row });
+
+  const changed = await onBillingSaved(ctx, {
+    profileId, isFirst: !existing, oldContact: existing?.contactEmail, newContact: billing.contactEmail,
+    account: accountChanged ? maskedPayout(billing) : undefined,
+  });
+  // Der Fehler macht auch das Speichern und die geplanten Nachrichten rückgängig
+  if (changed && existing && limited && !(await withinDailyLimit(ctx, `affiliate_billing:changes:${profileId}`, MAX_CHANGES_PER_DAY))) {
+    const field = changed === "contact" ? "contactEmail" : billing.payoutMethod === "iban" ? "iban" : "paypalEmail";
+    throwIfInvalid([{
+      field,
+      message: {
+        de: "Heute wurden Konto oder Kontaktadresse schon zu oft geändert. Bitte versuch es morgen noch einmal oder melde dich bei uns.",
+        en: "Your account or contact address was changed too many times today. Please try again tomorrow or contact us.",
+      },
+    }]);
+  }
+
+  // Was bisher an fehlenden Daten hing, sofort ausstellen
+  if (await hasDraft(ctx, profileId)) {
+    await ctx.scheduler.runAfter(0, internal.affiliate_statements.run.issueForAffiliate, { profileId });
+  }
+  return now;
 }
 
 // Eingeloggter Affiliate speichert seine eigenen Daten. Ohne consent bleiben sie unvollständig.
 export const saveMine = mutation({
-  args: { billing: v.object(billingFields), consent: v.boolean() },
+  args: { billing: v.object(billingFields), consent: v.boolean(), expectedUpdatedAt },
   handler: async (ctx, args) => {
     const user = await requireUser(ctx);
     const profile = await ctx.db
       .query("affiliate_profiles")
       .withIndex("by_user", (q) => q.eq("userId", user._id))
       .first();
-    if (!profile) throw new ConvexError("Affiliate-Profil nicht gefunden.");
-    await saveBilling(ctx, profile._id, args.billing, args.consent ? { by: user._id } : null);
+    if (!profile) throw refusal({ de: "Affiliate-Profil nicht gefunden.", en: "Affiliate profile not found." });
+    const consent = args.consent ? { by: user._id } : null;
+    return await saveBilling(ctx, profile._id, args.billing, consent, user.type !== "admin", args.expectedUpdatedAt);
   },
 });
 
@@ -59,12 +112,13 @@ export const saveForProfile = mutation({
     profileId: v.id("affiliate_profiles"),
     billing: v.object(billingFields),
     consentNote: v.optional(v.string()),
+    expectedUpdatedAt,
   },
   handler: async (ctx, args) => {
     const admin = await requireAdmin(ctx);
     if (!(await ctx.db.get(args.profileId))) throw new ConvexError("Affiliate-Profil nicht gefunden.");
     const note = args.consentNote?.trim();
-    await saveBilling(ctx, args.profileId, args.billing, note ? { by: admin._id, note } : null);
+    return await saveBilling(ctx, args.profileId, args.billing, note ? { by: admin._id, note } : null, false, args.expectedUpdatedAt);
   },
 });
 
@@ -79,12 +133,7 @@ export const saveIssuer = mutation({
     const existing = issuerId ? await ctx.db.get(issuerId) : null;
     if (issuerId) {
       if (!existing) throw new ConvexError("Aussteller nicht gefunden.");
-      const used = await ctx.db
-        .query("affiliate_statement")
-        .withIndex("by_issuer", (q) => q.eq("issuerId", issuerId))
-        .filter((q) => q.neq(q.field("status"), "draft"))
-        .first();
-      if (used) {
+      if (await isIssuerUsed(ctx, issuerId)) {
         throw new ConvexError("Mit diesem Aussteller gibt es bereits Abrechnungen. Bitte einen neuen Aussteller anlegen.");
       }
     }
@@ -127,19 +176,32 @@ export const saveIssuer = mutation({
       errors.push(fieldError("validFromMs", "„Gilt ab“ muss ein Monatsanfang sein.", "“Valid from” must be the start of a month."));
     } else if (others.some((i) => i.validFromMs === issuer.validFromMs)) {
       errors.push(fieldError("validFromMs", "Für diesen Monat gibt es schon einen Aussteller.", "There is already an issuer for this month."));
-    } else if (issuer.validFromMs !== existing?.validFromMs && (await hasIssuedSince(ctx, issuer.validFromMs))) {
-      // Sonst wechselte für schon abgerechnete Monate nachträglich der zuständige Aussteller
+    } else if (
+      issuer.validFromMs !== existing?.validFromMs
+      && issuerForPayment(others, issuer.validFromMs) !== null
+      && (await hasIssuedSince(ctx, issuer.validFromMs))
+    ) {
+      // Sonst wechselte für schon abgerechnete Monate nachträglich der zuständige Aussteller.
+      // Vor dem ersten Aussteller ist nichts abgerechnet: ein noch früherer gilt nur bis zu dessen Beginn.
       errors.push(fieldError("validFromMs", "Ab diesem Monat gibt es bereits Abrechnungen. Bitte einen späteren Monat wählen.", "Statements already exist from this month on. Please choose a later month."));
     }
     throwIfInvalid(errors);
 
-    if (existing) {
-      await ctx.db.patch(existing._id, issuer);
-      return existing._id;
-    }
-    return await ctx.db.insert("billing_issuer", issuer);
+    let savedId = existing?._id;
+    if (savedId) await ctx.db.patch(savedId, issuer);
+    else savedId = await ctx.db.insert("billing_issuer", issuer);
+    await recalculateDrafts(ctx);
+    return savedId;
   },
 });
+
+/** Vom Aussteller hängen auch Steuerregel und druckbare Zeichen ab, deshalb alle Entwürfe, je Affiliate einmal. */
+async function recalculateDrafts(ctx: MutationCtx) {
+  const drafts = await ctx.db.query("affiliate_statement").withIndex("by_status", (q) => q.eq("status", "draft")).collect();
+  for (const profileId of new Set(drafts.map((d) => d.affiliateId))) {
+    await ctx.scheduler.runAfter(0, internal.affiliate_statements.run.issueForAffiliate, { profileId });
+  }
+}
 
 /** Gibt es ausgestellte Dokumente für den Monat von `ms` oder einen späteren? */
 async function hasIssuedSince(ctx: MutationCtx, ms: number): Promise<boolean> {

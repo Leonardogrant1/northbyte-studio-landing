@@ -1,10 +1,10 @@
-import { describe, expect, test, vi } from "vitest";
+import { afterEach, describe, expect, test, vi } from "vitest";
 import { convexTest } from "convex-test";
 import { ConvexError } from "convex/values";
 import { api } from "../convex/_generated/api";
 import { Id } from "../convex/_generated/dataModel";
 import { isBillingComplete, issuerForPayment } from "../convex/affiliate_billing/queries";
-import { BillingInput } from "../convex/affiliate_billing/validate";
+import { BILLING_CHANGED, BillingInput } from "../convex/affiliate_billing/validate";
 import { isBerlinMonthStart } from "../convex/affiliate_statements/period";
 import schema from "../convex/schema";
 import { modules, SECRET, useConvexTestEnv } from "./helpers";
@@ -118,7 +118,11 @@ describe("Abrechnungsdaten: Zugriff", () => {
   test("saveMine ohne Profil oder Login wirft", async () => {
     const { t, as } = await setup();
     await expect(t.mutation(api.affiliate_billing.mutations.saveMine, { billing, consent: true })).rejects.toThrow("Unauthenticated");
-    await errorOf(as("support").mutation(api.affiliate_billing.mutations.saveMine, { billing, consent: true }));
+    expect((await errorOf(as("support").mutation(api.affiliate_billing.mutations.saveMine, { billing, consent: true }))).data).toEqual({
+      message: "Affiliate-Profil nicht gefunden.",
+      messages: { de: "Affiliate-Profil nicht gefunden.", en: "Affiliate profile not found." },
+      fields: [],
+    });
     expect(await rows(t)).toEqual([]);
   });
 
@@ -140,12 +144,13 @@ describe("Abrechnungsdaten: Zugriff", () => {
     const billingId = (await rows(t))[0]._id;
     const statementId = await addStatement(t, profileA, "pending");
     const auth = { serverSecret: SECRET };
-    for (const table of ["affiliate_billing", "billing_issuer", "affiliate_statement", "affiliate_statement_item", "affiliate_statement_counter"]) {
+    for (const table of ["affiliate_billing", "billing_issuer", "affiliate_statement", "affiliate_statement_item", "affiliate_statement_counter", "affiliate_statement_run"]) {
       await expect(t.query(api.generic.queries.getAll, { ...auth, table })).rejects.toThrow("nicht erlaubt");
       await expect(t.query(api.generic.queries.findByField, { ...auth, table, field: "name", value: "x" })).rejects.toThrow("nicht erlaubt");
       await expect(t.query(api.generic.queries.findByFilters, { ...auth, table, conditions: [] })).rejects.toThrow("nicht erlaubt");
     }
-    for (const id of [billingId, statementId]) {
+    const runId = await t.run((ctx) => ctx.db.insert("affiliate_statement_run", { periodYear: 2027, periodMonth: 1, finishedAt: 1, issued: 0, drafts: 0, failed: 0 }));
+    for (const id of [billingId, statementId, runId]) {
       await expect(as("admin").query(api.generic.queries.getById, { id })).rejects.toThrow("nicht erlaubt");
       await expect(as("admin").mutation(api.generic.mutations.updateById, { id, patch: {} })).rejects.toThrow("nicht erlaubt");
     }
@@ -275,11 +280,119 @@ describe("Abrechnungsdaten: Speichern", () => {
     expect(after).toEqual(before);
   });
 
+  test("veralteter Stand wird abgelehnt, auch wenn es beim Öffnen noch keine Daten gab", async () => {
+    const { t, as, profileA } = await setup();
+    const now = vi.spyOn(Date, "now");
+    try {
+      const mine = (expectedUpdatedAt?: number | null, patch: Partial<BillingInput> = {}) =>
+        as("a").mutation(api.affiliate_billing.mutations.saveMine, { billing: { ...billing, ...patch }, consent: true, expectedUpdatedAt });
+      const forA = (expectedUpdatedAt?: number | null, patch: Partial<BillingInput> = {}) =>
+        as("admin").mutation(api.affiliate_billing.mutations.saveForProfile, { profileId: profileA, billing: { ...billing, ...patch }, expectedUpdatedAt });
+      const changed = { message: BILLING_CHANGED.de, messages: BILLING_CHANGED, fields: [] };
+
+      now.mockReturnValue(1000);
+      expect((await errorOf(mine(5))).data).toEqual(changed);
+      expect(await rows(t)).toEqual([]);
+      expect(await mine(null)).toBe(1000); // der neue Stand, für das nächste Speichern
+      now.mockReturnValue(2000);
+      expect(await forA(1000, { city: "Köln" })).toBe(2000);
+
+      const before = await rows(t);
+      now.mockReturnValue(3000);
+      for (const save of [mine, forA]) for (const old of [null, 1000]) {
+        expect((await errorOf(save(old, { city: "Bonn" }))).data).toEqual(changed);
+        // Vor den Feldern: Die Meldung ist hier wichtiger als ein Tippfehler
+        expect((await errorOf(save(old, { iban: "x" }))).data).toEqual(changed);
+      }
+      expect(await rows(t)).toEqual(before);
+
+      // Ohne Angabe wie bisher
+      expect(await mine(undefined, { city: "Bonn" })).toBe(3000);
+      expect((await rows(t))[0].city).toBe("Bonn");
+    } finally {
+      now.mockRestore();
+    }
+  });
+
   test("isBillingComplete", () => {
     expect(isBillingComplete(null)).toBe(false);
     expect(isBillingComplete(billing)).toBe(false);
     expect(isBillingComplete({ ...billing, consentAt: 1 })).toBe(true);
     expect(isBillingComplete({ ...billing, iban: undefined, consentAt: 1 })).toBe(false);
+  });
+});
+
+test("Übersicht: reine Pauschale ohne Provision braucht keine Abrechnungsdaten", async () => {
+  const { t, as, standalone } = await setup();
+  const state = async () => (await as("admin").query(api.affiliate_profiles.queries.getAllWithStats, { fromMs: 1, toMs: 2 }))!.find((r) => r.profileId === standalone)!.billingState;
+  expect(await state()).toBe("missing");
+  await t.run((ctx) => ctx.db.patch(standalone, { commissionType: "flat" }));
+  expect(await state()).toBe("not_needed");
+  // Frühere Provision wird noch abgerechnet, auch außerhalb des gewählten Zeitraums; Testkäufe zählen nicht
+  await t.run(async (ctx) => {
+    const appId = await ctx.db.insert("apps", { name: "App", tagline: "", slug: "app", description: "", status: "live" });
+    const sale = { affiliateId: standalone, appId, status: "converted" as const, hasConverted: true, convertedAt: JAN, price: 10, createdAt: 5 };
+    await ctx.db.insert("affiliate_referral", { ...sale, commissionType: "flat", commissionAmount: 500 });
+    await ctx.db.insert("affiliate_referral", { ...sale, commissionType: "percentage", commissionAmount: 20, environment: "SANDBOX" });
+  });
+  expect(await state()).toBe("not_needed");
+  const paid = await t.run(async (ctx) => {
+    const { _id, _creationTime, ...sale } = (await ctx.db.query("affiliate_referral").first())!;
+    return await ctx.db.insert("affiliate_referral", { ...sale, commissionType: "percentage", commissionAmount: 20 });
+  });
+  expect(await state()).toBe("missing");
+  await t.run((ctx) => ctx.db.delete(paid));
+  // Eingetragene Daten zählen immer
+  await as("admin").mutation(api.affiliate_billing.mutations.saveForProfile, { profileId: standalone, billing });
+  expect(await state()).toBe("incomplete");
+});
+
+describe("Kontowechsel", () => {
+  const NEW_IBAN = "AT611904300234573201";
+  afterEach(() => void vi.restoreAllMocks());
+
+  test("accountChangedAt nur, wenn sich ein vorhandenes Konto wirklich ändert; im Formular und beim Affiliate steht es nicht", async () => {
+    const { t, as, profileA } = await setup();
+    const now = vi.spyOn(Date, "now");
+    const save = async (at: number, patch: Partial<BillingInput>, who: "a" | "admin" = "a") => {
+      now.mockReturnValue(at);
+      if (who === "a") await as("a").mutation(api.affiliate_billing.mutations.saveMine, { billing: { ...billing, ...patch }, consent: true });
+      else await as("admin").mutation(api.affiliate_billing.mutations.saveForProfile, { profileId: profileA, billing: { ...billing, ...patch } });
+      return (await rows(t))[0].accountChangedAt;
+    };
+    const paypal = (paypalEmail: string) => ({ payoutMethod: "paypal" as const, accountHolder: undefined, iban: undefined, paypalEmail });
+    expect(await save(1000, {})).toBeUndefined();
+    expect(await save(2000, { name: "Lena Neu", iban: "de89 3704 0044 0532 0130 00" })).toBeUndefined();
+    expect(await save(3000, { iban: NEW_IBAN })).toBe(3000);
+    expect(await save(4000, { iban: NEW_IBAN, city: "Hamburg" })).toBe(3000);
+    expect(await save(5000, paypal("lena@example.org"), "admin")).toBe(5000);
+    expect(await save(6000, paypal("Lena@Example.org"), "admin")).toBe(5000);
+    expect(await save(7000, paypal("lisa@example.org"), "admin")).toBe(7000);
+
+    const mine = await as("a").query(api.affiliate_billing.queries.getMine);
+    expect(JSON.stringify(mine)).not.toContain("accountChangedAt");
+    const forAdmin = await as("admin").query(api.affiliate_billing.queries.getForProfile, { profileId: profileA });
+    expect(forAdmin.billing).not.toHaveProperty("accountChangedAt");
+    // Das Gelesene lässt sich unverändert wieder speichern
+    await as("admin").mutation(api.affiliate_billing.mutations.saveForProfile, { profileId: profileA, billing: forAdmin.billing! });
+  });
+});
+
+describe("Übersicht der Affiliates", () => {
+  test("je Affiliate, ob die Abrechnungsdaten vollständig sind, auch ohne Login; keine Daten selbst", async () => {
+    const { t, as, profileA, profileB, standalone } = await setup();
+    await as("a").mutation(api.affiliate_billing.mutations.saveMine, { billing, consent: true });
+    await as("b").mutation(api.affiliate_billing.mutations.saveMine, { billing, consent: false });
+    const states = async () => {
+      const list = (await as("admin").query(api.affiliate_profiles.queries.getAllWithStats, {}))!;
+      expect(JSON.stringify(list)).not.toMatch(/iban|DE8937/i);
+      return Object.fromEntries(list.map((r) => [r.profileId, r.billingState]));
+    };
+    expect(await states()).toEqual({ [profileA]: "complete", [profileB]: "incomplete", [standalone]: "missing" });
+    await as("admin").mutation(api.affiliate_billing.mutations.saveForProfile, { profileId: standalone, billing, consentNote: "Per E-Mail" });
+    expect((await states())[standalone]).toBe("complete");
+    await t.run(async (ctx) => { for (const r of await ctx.db.query("affiliate_billing").collect()) await ctx.db.delete(r._id); });
+    expect(new Set(Object.values(await states()))).toEqual(new Set(["missing"]));
   });
 });
 
@@ -350,6 +463,18 @@ describe("Aussteller", () => {
     expect((await as("admin").query(api.affiliate_billing.queries.listIssuers))[0].name).toBe("Neu");
   });
 
+  test("listIssuers sagt je Aussteller, ob er noch änderbar ist", async () => {
+    const { t, as, profileA } = await setup();
+    const save = (args: any) => as("admin").mutation(api.affiliate_billing.mutations.saveIssuer, args);
+    const first = await save(issuer);
+    const second = await save({ ...issuer, numberPrefix: "NB", validFromMs: JUL });
+    const used = async () => (await as("admin").query(api.affiliate_billing.queries.listIssuers)).map((i) => [i._id, i.isUsed]);
+    await addStatement(t, profileA, "draft", { issuerId: first });
+    expect(await used()).toEqual([[first, false], [second, false]]);
+    await addStatement(t, profileA, "cancelled", { issuerId: first });
+    expect(await used()).toEqual([[first, true], [second, false]]);
+  });
+
   test("neuer Aussteller erst nach dem letzten abgerechneten Monat", async () => {
     const { t, as, profileA } = await setup();
     const save = (args: any) => as("admin").mutation(api.affiliate_billing.mutations.saveIssuer, args);
@@ -358,12 +483,26 @@ describe("Aussteller", () => {
     await addStatement(t, profileA, "paid", { issuerId, month: 2 });
     await addStatement(t, profileA, "draft", { issuerId, month: 5 });
     const next = { ...issuer, numberPrefix: "NB" };
-    for (const validFromMs of [Date.UTC(2026, 10, 30, 23), FEB]) {
-      expect(await fieldsOf(save({ ...next, validFromMs }))).toEqual(["validFromMs"]);
-      // Verschieben eines unbenutzten Ausstellers darf die Regel nicht umgehen
-      expect(await fieldsOf(save({ ...issuer, numberPrefix: "PL", issuerId: planned, validFromMs }))).toEqual(["validFromMs"]);
-    }
+    expect(await fieldsOf(save({ ...next, validFromMs: FEB }))).toEqual(["validFromMs"]);
+    // Verschieben eines unbenutzten Ausstellers darf die Regel nicht umgehen
+    expect(await fieldsOf(save({ ...issuer, numberPrefix: "PL", issuerId: planned, validFromMs: FEB }))).toEqual(["validFromMs"]);
     await save({ ...next, validFromMs: MAR });
+  });
+
+  test("früherer erster Aussteller geht auch nach späteren Abrechnungen, wenn den Zeitraum bisher keiner abdeckt", async () => {
+    const { t, as, profileA } = await setup();
+    const save = (args: any) => as("admin").mutation(api.affiliate_billing.mutations.saveIssuer, args);
+    const from = async (ms: number) => issuerForPayment(await as("admin").query(api.affiliate_billing.queries.listIssuers), ms)?._id;
+    // Aus Versehen erst ab Februar angelegt, Februar ist abgerechnet: der Januar hing für immer als Entwurf fest
+    const february = await save({ ...issuer, validFromMs: FEB });
+    await addStatement(t, profileA, "paid", { issuerId: february, month: 2 });
+    const january = await save({ ...issuer, numberPrefix: "NB", validFromMs: JAN });
+    expect(await from(JAN)).toBe(january);
+    // Abgerechnete Monate behalten ihren Aussteller
+    for (const ms of [FEB, MAR, JUL]) expect(await from(ms)).toBe(february);
+    // Mitten hinein geht weiter nicht
+    await addStatement(t, profileA, "paid", { issuerId: february, month: 3 });
+    expect(await fieldsOf(save({ ...issuer, numberPrefix: "XX", validFromMs: MAR }))).toEqual(["validFromMs"]);
   });
 });
 

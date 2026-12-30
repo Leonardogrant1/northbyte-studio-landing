@@ -4,16 +4,18 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { usePathname, useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Txt } from "./ui";
+import { useAffiliateData } from "@/lib/affiliateData";
 import { useSession, type CurrentUser } from "@/lib/session";
 import { colors, fonts } from "@/lib/theme";
 import { useTeamInbox } from "@/lib/useTeamInbox";
 import { t } from "@/lib/i18n";
 
-type Path = "/" | "/affiliates" | "/tickets" | "/bugs" | "/features" | "/settings";
+type Path = "/" | "/documents" | "/affiliates" | "/tickets" | "/bugs" | "/features" | "/settings";
 type Role = CurrentUser["type"];
 
 const ITEMS: { path: Path; label: string; icon: ComponentProps<typeof Ionicons>["name"]; roles?: Role[] }[] = [
   { path: "/", label: t("Übersicht", "Overview"), icon: "home" },
+  { path: "/documents", label: t("Dokumente", "Documents"), icon: "document-text", roles: ["affiliate"] },
   { path: "/affiliates", label: "Affiliates", icon: "stats-chart", roles: ["admin"] },
   { path: "/tickets", label: "Tickets", icon: "chatbubbles", roles: ["admin", "support"] },
   { path: "/bugs", label: "Bugs", icon: "bug", roles: ["admin"] },
@@ -28,9 +30,11 @@ export function Menu({ onClose }: { onClose: () => void }) {
   const pathname = usePathname();
   const insets = useSafeAreaInsets();
   const inbox = useTeamInbox(null);
+  const { newDocuments, dataMissing } = useAffiliateData();
   const badges: Partial<Record<Path, number>> = {
     "/tickets": inbox.tickets?.length,
     "/bugs": inbox.bugs?.length,
+    "/documents": newDocuments,
   };
 
   return (
@@ -40,12 +44,13 @@ export function Menu({ onClose }: { onClose: () => void }) {
         {ITEMS.filter((item) => !item.roles || item.roles.includes(user.type)).map((item) => {
           const active = pathname === item.path;
           const badge = badges[item.path];
+          const missing = item.path === "/settings" && dataMissing;
           return (
             <Pressable
               key={item.path}
               accessibilityRole="link"
               accessibilityState={{ selected: active }}
-              accessibilityLabel={badge ? `${item.label}, ${badge} ${t("offen", "open")}` : item.label}
+              accessibilityLabel={badge ? `${item.label}, ${badge} ${item.path === "/documents" ? t("ungeöffnet", "unopened") : t("offen", "open")}` : missing ? `${item.label}, ${t("Abrechnungsdaten fehlen", "Billing details missing")}` : item.label}
               onPress={() => {
                 onClose();
                 router.navigate(item.path);
@@ -61,6 +66,7 @@ export function Menu({ onClose }: { onClose: () => void }) {
                   <Txt variant="small" color={colors.background} style={{ fontFamily: fonts.bold }}>{badge}</Txt>
                 </View>
               ) : null}
+              {missing && <View style={styles.dot} />}
             </Pressable>
           );
         })}
@@ -74,5 +80,6 @@ const styles = StyleSheet.create({
   menu: { flex: 1, paddingHorizontal: 12, gap: 20 },
   logo: { width: 139, height: 44, marginLeft: 10 },
   item: { flexDirection: "row", alignItems: "center", gap: 14, minHeight: 50, paddingHorizontal: 14, borderRadius: 14, borderCurve: "continuous" },
-  badge: { minWidth: 24, height: 24, borderRadius: 12, paddingHorizontal: 7, alignItems: "center", justifyContent: "center", backgroundColor: colors.accent },
+  dot: { width: 10, height: 10, borderRadius: 5, marginRight: 7, backgroundColor: colors.yellow },
+  badge: { minWidth: 24, minHeight: 24, borderRadius: 12, paddingHorizontal: 7, alignItems: "center", justifyContent: "center", backgroundColor: colors.accent },
 });

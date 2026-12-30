@@ -1,16 +1,22 @@
 "use client";
 
-import { useState } from "react";
+import { Suspense, useState } from "react";
 import { useSignIn } from "@clerk/nextjs";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { motion } from "framer-motion";
 import { AuthShell, authButtonClass, authLinkClass } from "@/components/admin/AuthShell";
 import { Eye, EyeOff } from "lucide-react";
+import { useLanguage } from "@/hooks/useLanguage";
+import { safeTarget, signupPath } from "@/lib/admin-routes";
+import { clerkErrorText } from "@/lib/clerk-error";
 
-export default function AdminLoginPage() {
+function AdminLoginPage() {
     const { signIn, setActive, isLoaded } = useSignIn();
     const router = useRouter();
+    // Seite, die vor dem Anmelden gewünscht war (proxy.ts)
+    const next = useSearchParams().get("next");
+    const { language, t } = useLanguage();
 
     const [email, setEmail] = useState("");
     const [password, setPassword] = useState("");
@@ -28,6 +34,8 @@ export default function AdminLoginPage() {
 
 
         setLoading(true);
+        // Auch für einen Status, den diese Seite nicht kennt
+        const failed = t("Die Anmeldung hat nicht geklappt. Bitte versuche es noch einmal.", "Logging in did not work. Please try again.");
 
         try {
             if (needs2FA) {
@@ -38,7 +46,9 @@ export default function AdminLoginPage() {
 
                 if (result.status === "complete") {
                     await setActive!({ session: result.createdSessionId });
-                    router.push("/admin");
+                    router.push(safeTarget(next) ?? "/admin");
+                } else {
+                    setError(failed);
                 }
             } else {
                 const result = await signIn.create({
@@ -48,18 +58,15 @@ export default function AdminLoginPage() {
 
                 if (result.status === "complete") {
                     await setActive!({ session: result.createdSessionId });
-                    router.push("/admin");
+                    router.push(safeTarget(next) ?? "/admin");
                 } else if (result.status === "needs_second_factor") {
                     setNeeds2FA(true);
+                } else {
+                    setError(failed);
                 }
             }
         } catch (err: unknown) {
-            if (err && typeof err === "object" && "errors" in err) {
-                const clerkError = err as { errors: Array<{ message: string }> };
-                setError(clerkError.errors[0]?.message || "Login fehlgeschlagen.");
-            } else {
-                setError("Login fehlgeschlagen. Bitte überprüfen Sie Ihre Zugangsdaten.");
-            }
+            setError(clerkErrorText(err, language) ?? failed);
         } finally {
             setLoading(false);
         }
@@ -67,11 +74,11 @@ export default function AdminLoginPage() {
 
     return (
         <AuthShell
-            title="Admin Login"
+            title={t("Admin Login", "Admin login")}
             footer={
                 <>
-                    <Link href="/admin/signup" className={authLinkClass}>Noch kein Account? Registrieren</Link>
-                    <Link href="/" className={authLinkClass}>Zurück zur Hauptseite</Link>
+                    <Link href={signupPath(next)} className={authLinkClass}>{t("Noch kein Account? Registrieren", "No account yet? Sign up")}</Link>
+                    <Link href="/" className={authLinkClass}>{t("Zurück zur Hauptseite", "Back to the main site")}</Link>
                 </>
             }
         >
@@ -90,7 +97,7 @@ export default function AdminLoginPage() {
                     <>
                         <div className="space-y-2">
                             <label htmlFor="email" className="text-sm font-medium text-secondary">
-                                E-Mail
+                                {t("E-Mail", "Email")}
                             </label>
                             <input
                                 type="email"
@@ -100,13 +107,13 @@ export default function AdminLoginPage() {
                                 required
                                 disabled={loading}
                                 className="w-full bg-surface2 border border-border rounded-xl px-4 py-3 text-primary focus:outline-none focus:border-accent focus:ring-1 focus:ring-accent transition-all disabled:opacity-50"
-                                placeholder="deine@email.com"
+                                placeholder={t("deine@email.com", "you@email.com")}
                             />
                         </div>
 
                         <div className="space-y-2">
                             <label htmlFor="password" className="text-sm font-medium text-secondary">
-                                Passwort
+                                {t("Passwort", "Password")}
                             </label>
                             <div className="relative">
                                 <input
@@ -133,7 +140,7 @@ export default function AdminLoginPage() {
                 ) : (
                     <div className="space-y-2">
                         <label htmlFor="code" className="text-sm font-medium text-secondary">
-                            2FA-Code
+                            {t("2FA-Code", "2FA code")}
                         </label>
                         <input
                             type="text"
@@ -148,7 +155,7 @@ export default function AdminLoginPage() {
                             placeholder="000000"
                         />
                         <p className="text-xs text-secondary/70">
-                            Geben Sie den 6-stelligen Code aus Ihrer Authenticator-App ein
+                            {t("Geben Sie den 6-stelligen Code aus Ihrer Authenticator-App ein", "Enter the 6-digit code from your authenticator app")}
                         </p>
                         <button
                             type="button"
@@ -159,7 +166,7 @@ export default function AdminLoginPage() {
                             }}
                             className="text-sm text-accent hover:underline"
                         >
-                            ← Zurück zum Login
+                            ← {t("Zurück zum Login", "Back to login")}
                         </button>
                     </div>
                 )}
@@ -169,9 +176,19 @@ export default function AdminLoginPage() {
                     disabled={loading || !isLoaded}
                     className={authButtonClass}
                 >
-                    {loading ? (needs2FA ? "Wird verifiziert..." : "Wird angemeldet...") : (needs2FA ? "Code verifizieren" : "Anmelden")}
+                    {loading
+                        ? (needs2FA ? t("Wird verifiziert...", "Verifying...") : t("Wird angemeldet...", "Logging in..."))
+                        : (needs2FA ? t("Code verifizieren", "Verify code") : t("Anmelden", "Log in"))}
                 </button>
             </form>
         </AuthShell>
+    );
+}
+
+export default function AdminLoginPageWrapper() {
+    return (
+        <Suspense fallback={null}>
+            <AdminLoginPage />
+        </Suspense>
     );
 }

@@ -25,9 +25,19 @@ export async function getBilling(ctx: Pick<QueryCtx, "db">, profileId: Id<"affil
     .unique();
 }
 
+/** Gibt es für das Profil eine Abrechnung, die noch nicht ausgestellt werden konnte? */
+export async function hasDraft(ctx: Pick<QueryCtx, "db">, profileId: Id<"affiliate_profiles">): Promise<boolean> {
+  const draft = await ctx.db
+    .query("affiliate_statement")
+    .withIndex("by_affiliate", (q) => q.eq("affiliateId", profileId))
+    .filter((q) => q.eq(q.field("status"), "draft"))
+    .first();
+  return draft !== null;
+}
+
 /** Trennt die Formularfelder (unverändert an saveMine/saveForProfile zurückgebbar) von allem anderen. */
 function splitBilling(row: Doc<"affiliate_billing">) {
-  const { _id, _creationTime, affiliateId, consentAt, consentBy, consentNote, updatedAt, ...billing } = row;
+  const { _id, _creationTime, affiliateId, consentAt, consentBy, consentNote, updatedAt, accountChangedAt: _accountChangedAt, ...billing } = row;
   return {
     billing: billing satisfies BillingInput,
     meta: { _id, _creationTime, affiliateId, consentAt, consentBy, consentNote, updatedAt, complete: isBillingComplete(row) },
@@ -66,11 +76,22 @@ export const getForProfile = query({
   },
 });
 
+/** Gibt es ausgestellte Dokumente dieses Ausstellers? Dann ist er nicht mehr änderbar. */
+export async function isIssuerUsed(ctx: Pick<QueryCtx, "db">, issuerId: Id<"billing_issuer">): Promise<boolean> {
+  const issued = await ctx.db
+    .query("affiliate_statement")
+    .withIndex("by_issuer", (q) => q.eq("issuerId", issuerId))
+    .filter((q) => q.neq(q.field("status"), "draft"))
+    .first();
+  return issued !== null;
+}
+
 // Admin-only — alle Aussteller, nach Beginn sortiert.
 export const listIssuers = query({
   args: {},
   handler: async (ctx) => {
     await requireAdmin(ctx);
-    return await ctx.db.query("billing_issuer").withIndex("by_valid_from").collect();
+    const issuers = await ctx.db.query("billing_issuer").withIndex("by_valid_from").collect();
+    return await Promise.all(issuers.map(async (issuer) => ({ ...issuer, isUsed: await isIssuerUsed(ctx, issuer._id) })));
   },
 });

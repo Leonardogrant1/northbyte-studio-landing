@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import type { ComponentRef, ReactNode, Ref } from "react";
 import {
   ActivityIndicator,
   Pressable,
@@ -8,6 +8,7 @@ import {
   Text,
   View,
   type PressableProps,
+  type ScrollViewProps,
   type StyleProp,
   type TextProps,
   type ViewStyle,
@@ -31,14 +32,17 @@ export function Screen({
   children,
   refreshing = false,
   onRefresh,
-}: {
+  ...props
+}: Pick<ScrollViewProps, "automaticallyAdjustKeyboardInsets"> & {
   children: ReactNode;
   refreshing?: boolean;
   onRefresh?: () => void;
+  ref?: Ref<ComponentRef<typeof ScrollView>>;
 }) {
   const insets = useSafeAreaInsets();
   return (
     <ScrollView
+      {...props}
       style={styles.screen}
       contentContainerStyle={[
         styles.screenContent,

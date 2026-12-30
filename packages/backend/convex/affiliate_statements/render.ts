@@ -2,9 +2,13 @@
 // danach die Anlage mit jeder einzelnen Zahlung. Reine Funktion: kein Convex-Zugriff, keine Node-APIs.
 // Beträge sind ganze Cent, Kurse USD je EUR, USt.-Sätze und Anteile Brüche (0.19 = 19 %).
 import fontkit from "@pdf-lib/fontkit";
-import { decodeFromBase64, PDFDocument, rgb, type PDFFont, type PDFPage } from "pdf-lib";
+import {
+  concatTransformationMatrix, decodeFromBase64, drawObject, drawSvgPath, PDFDocument, PDFOperator, PDFOperatorNames, popGraphicsState,
+  pushGraphicsState, rgb, type PDFFont, type PDFPage,
+} from "pdf-lib";
 import { totals as computeTotals, type LineKind } from "./calc";
 import { NOTO_SANS_BOLD, NOTO_SANS_REGULAR } from "./fonts";
+import { LOGO_HEIGHT, LOGO_PATHS, LOGO_WIDTH } from "./logo";
 import { TAX_NOTES } from "./tax";
 
 export type StatementLanguage = "de" | "en";
@@ -344,6 +348,17 @@ const GAP = 5; // Abstand zwischen Spalten
 const BLACK = rgb(0, 0, 0);
 const GREY = rgb(0.38, 0.38, 0.38);
 const RULE = rgb(0.75, 0.75, 0.75);
+// Farbton des Marken-Akzents rgb(128 218 254), abgedunkelt auf rund 8:1 Kontrast zu Weiß; auch in Graustufen gut lesbar
+const ACCENT = rgb(8 / 255, 88 / 255, 120 / 255);
+// Nur die Marke. Rechtlicher Aussteller ist immer der Block „Aussteller“ auf Seite 1.
+const BRAND = "NorthByte Studio · northbyte.studio";
+// Logo oben rechts, neben dem Titel: kostet weder auf Seite 1 noch in der Anlage eine Zeile
+const LOGO = { first: { width: 124, top: 34 }, annex: { width: 76, top: 30 } };
+
+const hexColor = (hex: string) => {
+  const [red, green, blue] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
+  return rgb(red, green, blue);
+};
 
 type Column = {
   key: "date" | "app" | "type" | "revenue" | "taxes" | "storeFee" | "deductions" | "net" | "rate" | "usd" | "eur";
@@ -429,6 +444,33 @@ export async function renderStatement(data: StatementPdfData): Promise<Uint8Arra
   let page: PDFPage = doc.addPage([PAGE.width, PAGE.height]);
   let y = PAGE.height - 58; // Grundlinie der nächsten Zeile
 
+  // --- Logo: einmal als Vektorgrafik eingebettet, auf jeder Seite nur platziert ---
+
+  const logoRef = doc.context.register(
+    doc.context.formXObject(
+      LOGO_PATHS.flatMap(({ color, mode, d }) =>
+        drawSvgPath(d, {
+          x: 0, y: LOGO_HEIGHT, scale: 1,
+          color: mode === "fill" ? hexColor(color) : undefined,
+          borderColor: mode === "stroke" ? hexColor(color) : undefined,
+          borderWidth: mode === "stroke" ? 2 : 0,
+        }),
+      ),
+      { BBox: [0, 0, LOGO_WIDTH, LOGO_HEIGHT] },
+    ),
+  );
+  const drawLogo = ({ width, top }: { width: number; top: number }) => {
+    const scale = width / LOGO_WIDTH;
+    page.pushOperators(
+      PDFOperator.of(PDFOperatorNames.BeginMarkedContentSequence, ["/Figure", "<< /Alt (NorthByte Studio) >>"]),
+      pushGraphicsState(),
+      concatTransformationMatrix(scale, 0, 0, scale, RIGHT - width, PAGE.height - top - LOGO_HEIGHT * scale),
+      drawObject(page.node.newXObject("Logo", logoRef)),
+      popGraphicsState(),
+      PDFOperator.of(PDFOperatorNames.EndMarkedContent),
+    );
+  };
+
   // --- Textwerkzeuge ---
 
   type Style = { size: number; font?: PDFFont; color?: ReturnType<typeof rgb> };
@@ -484,8 +526,9 @@ export async function renderStatement(data: StatementPdfData): Promise<Uint8Arra
   let runningHead = `${title} · ${number}`; // Kopf der Folgeseiten
   const newPage = () => {
     page = doc.addPage([PAGE.width, PAGE.height]);
+    drawLogo(LOGO.annex);
     y = PAGE.height - 50;
-    draw(ellipsize(runningHead, WIDTH, { size: 8 }), MARGIN, y, { size: 8, color: GREY });
+    draw(ellipsize(runningHead, WIDTH - LOGO.annex.width - 16, { size: 8 }), MARGIN, y, { size: 8, color: GREY });
     y -= 24;
   };
   const ensure = (height: number) => {
@@ -494,8 +537,9 @@ export async function renderStatement(data: StatementPdfData): Promise<Uint8Arra
 
   // --- Kopf ---
 
-  for (const line of wrap(title, WIDTH, { size: 18, font: bold }, 2)) {
-    draw(line, MARGIN, y, { size: 18, font: bold });
+  drawLogo(LOGO.first);
+  for (const line of wrap(title, WIDTH - LOGO.first.width - 16, { size: 18, font: bold }, 2)) {
+    draw(line, MARGIN, y, { size: 18, font: bold, color: ACCENT });
     y -= 24;
   }
   y -= 10;
@@ -573,13 +617,13 @@ export async function renderStatement(data: StatementPdfData): Promise<Uint8Arra
   summaryRows.push({ label: t.commission, cents: data.totals.usdCents, strong: true });
 
   const countRight = RIGHT - 100;
-  const summaryHead: Style = { size: 8, font: bold };
+  const summaryHead: Style = { size: 8, font: bold, color: ACCENT };
   ensure(summaryRows.length * 15 + 50);
   draw(t.summary, MARGIN, y, summaryHead);
   drawRight(t.count, countRight, y, summaryHead);
   drawRight("USD", RIGHT, y, summaryHead);
   y -= 6;
-  rule(y, BLACK, 0.8);
+  rule(y, ACCENT, 0.8);
   y -= 13;
   summaryRows.forEach((row, n) => {
     // Linie vor Netto und Provision
@@ -636,7 +680,7 @@ export async function renderStatement(data: StatementPdfData): Promise<Uint8Arra
     drawRight(value, RIGHT, y, { size: 9 }, 105);
     y -= 14;
   }
-  rule(y + 6, BLACK, 0.8, sumsX);
+  rule(y + 6, ACCENT, 0.8, sumsX);
   y -= 8;
   draw(t.total, sumsX, y, { size: 11, font: bold });
   drawRight(total, RIGHT, y, { size: 11, font: bold }, 140);
@@ -655,8 +699,9 @@ export async function renderStatement(data: StatementPdfData): Promise<Uint8Arra
   page = doc.addPage([PAGE.width, PAGE.height]);
   y = PAGE.height - 58;
   runningHead = t.annex(number);
-  for (const text of wrap(runningHead, WIDTH, { size: 13, font: bold }, 2)) {
-    draw(text, MARGIN, y, { size: 13, font: bold });
+  drawLogo(LOGO.annex);
+  for (const text of wrap(runningHead, WIDTH - LOGO.annex.width - 16, { size: 13, font: bold }, 2)) {
+    draw(text, MARGIN, y, { size: 13, font: bold, color: ACCENT });
     y -= 18;
   }
   y -= 14;
@@ -664,7 +709,7 @@ export async function renderStatement(data: StatementPdfData): Promise<Uint8Arra
   const columns = buildColumns(data.lines, lang);
   const column = (key: Column["key"]) => columns.find((c) => c.key === key);
   const appColumn = column("app")!;
-  const headStyle: Style = { size: 7, font: bold };
+  const headStyle: Style = { size: 7, font: bold, color: ACCENT };
   const headLines = Math.max(...columns.map((c) => c.head.length));
 
   const tableHead = () => {
@@ -676,7 +721,7 @@ export async function renderStatement(data: StatementPdfData): Promise<Uint8Arra
       });
     }
     y -= (headLines - 1) * 9 + 5;
-    rule(y, BLACK, 0.8);
+    rule(y, ACCENT, 0.8);
     y -= 11;
   };
 
@@ -757,8 +802,9 @@ export async function renderStatement(data: StatementPdfData): Promise<Uint8Arra
   pages.forEach((p, i) => {
     const style: Style = { size: 7.5, color: GREY };
     p.drawLine({ start: { x: MARGIN, y: 44 }, end: { x: RIGHT, y: 44 }, color: RULE, thickness: 0.5 });
-    draw(ellipsize(`${number} · ${t.total} ${total}`, WIDTH - 80, style), MARGIN, 32, style, p);
-    drawRight(t.page(i + 1, pages.length), RIGHT, 32, style, Infinity, p);
+    const right = `${BRAND} · ${t.page(i + 1, pages.length)}`;
+    drawRight(right, RIGHT, 32, style, Infinity, p);
+    draw(ellipsize(`${number} · ${t.total} ${total}`, WIDTH - widthOf(right, style) - 12, style), MARGIN, 32, style, p);
   });
 
   return await doc.save();

@@ -11,7 +11,7 @@ import { colors } from "@/lib/theme";
 import { t } from "@/lib/i18n";
 
 /** App-Auswahl in der Kopfzeile. Gilt gemeinsam für alle Seiten, die nach App filtern. */
-export function AppPicker() {
+export function AppPicker({ edgeInset = 16 }: { edgeInset?: number }) {
   const { appId, setAppId } = useSession();
   const apps = useQuery(api.apps.queries.getAccessibleApps);
   const insets = useSafeAreaInsets();
@@ -32,7 +32,7 @@ export function AppPicker() {
         accessibilityLabel={t(`App auswählen, aktuell ${label}`, `Select app, currently ${label}`)}
         hitSlop={6}
         onPress={() => setOpen(true)}
-        style={({ pressed }) => [styles.trigger, appId !== null && { borderColor: colors.accent }, pressed && { opacity: 0.7 }]}
+        style={({ pressed }) => [styles.trigger, { marginRight: edgeInset }, appId !== null && { borderColor: colors.accent }, pressed && { opacity: 0.7 }]}
       >
         <Txt variant="label" numberOfLines={1} style={{ flexShrink: 1 }} color={appId === null ? colors.secondary : colors.accent}>
           {label}
@@ -75,7 +75,6 @@ const styles = StyleSheet.create({
     minHeight: 36,
     maxWidth: 200,
     paddingHorizontal: 14,
-    marginRight: 16,
     borderRadius: 18,
     borderWidth: 1,
     borderColor: colors.border,

@@ -4,7 +4,8 @@ import { ConvexError, v } from "convex/values";
 
 // Einziger Weg, einen User anzulegen. Clerk-Accounts ohne Einladung bekommen bewusst keinen
 // Eintrag in users und damit keine Rolle.
-// Called from signup page after Clerk verification completes.
+// Called from signup page after Clerk verification completes, and after sign-in in the dashboard and the app
+// for people without a role. The address always comes from the signed Clerk token, never from the client.
 // Creates (or updates) the user with the role from a valid invite.
 // Marks the invite as used.
 export const createUserFromInvite = mutation({
@@ -12,6 +13,8 @@ export const createUserFromInvite = mutation({
     inviteId: v.id("user_invites"),
     name: v.optional(v.string()),
     lastName: v.optional(v.string()),
+    /** Nur wer noch kein User ist, bekommt die Einladung; alle anderen bleiben, wie sie sind (Web nach dem Anmelden). */
+    onlyNew: v.optional(v.boolean()),
   },
   handler: async (ctx, args) => {
     const identity = await ctx.auth.getUserIdentity();
@@ -19,9 +22,13 @@ export const createUserFromInvite = mutation({
 
     const invite = await ctx.db.get(args.inviteId);
     if (!invite) throw new Error("Invite not found.");
-    if (invite.usedAt !== undefined) throw new Error("This invite has already been used.");
     if (invite.email !== identity.email?.toLowerCase()) {
       throw new Error("This invite was not issued to your account.");
+    }
+    // Clerk bestätigt Adressen schon bei der Registrierung. Falls sich das je ändert, bekommt hier niemand eine fremde Einladung
+    if (identity.emailVerified === false) {
+      const message = { de: "Bitte bestätige zuerst deine E-Mail-Adresse.", en: "Please confirm your email address first." };
+      throw new ConvexError({ message: message.de, messages: message, fields: [] });
     }
 
     const now = Date.now();
@@ -31,13 +38,23 @@ export const createUserFromInvite = mutation({
       .withIndex("by_clerk", (q) => q.eq("clerkId", identity.subject))
       .first();
 
+    // Zweiter Tab, oder Registrierung und Anmeldung zugleich: schon erledigt
+    if (existing && (args.onlyNew || invite.usedAt !== undefined)) return existing._id;
+    if (invite.usedAt !== undefined) throw new Error("This invite has already been used.");
+
     // Pro User höchstens ein Affiliate-Profil; prüfen, bevor irgendetwas geändert wird
     if (existing && invite.role === "affiliate") {
       const profile = await ctx.db
         .query("affiliate_profiles")
         .withIndex("by_user", (q) => q.eq("userId", existing._id))
         .first();
-      if (profile) throw new ConvexError("Du hast schon ein Affiliate-Profil. Bitte wende dich an NorthByte Studio.");
+      if (profile) {
+        const message = {
+          de: "Du hast schon ein Affiliate-Profil. Bitte wende dich an NorthByte Studio.",
+          en: "You already have an affiliate profile. Please contact NorthByte Studio.",
+        };
+        throw new ConvexError({ message: message.de, messages: message, fields: [] });
+      }
     }
 
     let userId;

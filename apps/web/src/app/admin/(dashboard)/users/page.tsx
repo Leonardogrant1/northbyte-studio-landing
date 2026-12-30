@@ -497,6 +497,7 @@ export default function UsersPage() {
     const [inviteAppIds, setInviteAppIds] = useState<Set<string>>(new Set());
     const [inviteAiLabVisible, setInviteAiLabVisible] = useState(false);
     const [inviteOnRenewals, setInviteOnRenewals] = useState(false);
+    const [inviteLanguage, setInviteLanguage] = useState<"de" | "en">("de");
     // Einladungen, deren Verlängerungs-Schalter gerade speichert, und Fehler je Einladung
     const [renewalSaving, setRenewalSaving] = useState<Set<string>>(new Set());
     const [renewalError, setRenewalError] = useState<Record<string, string>>({});
@@ -520,6 +521,7 @@ export default function UsersPage() {
                 appIds: inviteAppIds.size > 0 ? ([...inviteAppIds] as Id<"apps">[]) : undefined,
                 aiLabVisible: inviteRole === "creator" ? inviteAiLabVisible : undefined,
                 commissionOnRenewals: inviteRole === "affiliate" ? inviteOnRenewals : undefined,
+                language: inviteLanguage,
             });
             setInviteEmail("");
             setInviteAffiliateCode("");
@@ -528,6 +530,7 @@ export default function UsersPage() {
             setInviteAppIds(new Set());
             setInviteAiLabVisible(false);
             setInviteOnRenewals(false);
+            setInviteLanguage("de");
             if (result.emailSent) {
                 toast.success(`Einladung an ${inviteEmail} gesendet.`);
             } else {
@@ -625,6 +628,20 @@ export default function UsersPage() {
                         >
                             {loading ? "Wird eingeladen…" : "Einladen"}
                         </button>
+                    </div>
+
+                    <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-3">
+                        <label htmlFor="invite-language" className="text-sm font-medium text-secondary">Sprache der Einladung</label>
+                        <select
+                            id="invite-language"
+                            value={inviteLanguage}
+                            onChange={(e) => setInviteLanguage(e.target.value as "de" | "en")}
+                            disabled={loading}
+                            className="bg-surface2 border border-border rounded-xl px-4 py-3 text-primary focus:outline-none focus:border-accent transition-all disabled:opacity-50"
+                        >
+                            <option value="de">Deutsch</option>
+                            <option value="en">English</option>
+                        </select>
                     </div>
 
                     {(inviteRole === "support" || inviteRole === "creator" || inviteRole === "affiliate") && (
@@ -751,6 +768,7 @@ export default function UsersPage() {
                                         appIds?: Id<"apps">[];
                                         aiLabVisible?: boolean;
                                         commissionOnRenewals?: boolean;
+                                        language?: "de" | "en";
                                         createdAt: number;
                                     }) => (
                                         <tr key={invite._id} className="border-b border-border last:border-0 hover:bg-surface2/20 transition-colors">
@@ -766,6 +784,10 @@ export default function UsersPage() {
                                                         : "bg-blue-500/20 text-blue-400"
                                                 }`}>
                                                     {invite.role === "admin" ? "Admin" : invite.role === "affiliate" ? "Affiliate" : invite.role === "support" ? "Support" : "Creator"}
+                                                </span>
+                                                <span className="ml-2 text-xs text-secondary">
+                                                    <span className="sr-only">Sprache der Einladung: </span>
+                                                    {invite.language === "en" ? "English" : "Deutsch"}
                                                 </span>
                                                 {invite.role === "affiliate" && (
                                                     <span className="ml-2 text-xs text-secondary font-mono">{invite.affiliateCode}</span>

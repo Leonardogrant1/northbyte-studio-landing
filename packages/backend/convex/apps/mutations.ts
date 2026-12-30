@@ -1,5 +1,5 @@
 import { mutation } from "../_generated/server.js";
-import { v } from "convex/values";
+import { ConvexError, v } from "convex/values";
 import { requireAdmin } from "../lib/auth";
 
 // Create a new app
@@ -106,6 +106,13 @@ export const remove = mutation({
     args: { appId: v.id("apps") },
     handler: async (ctx, args) => {
         await requireAdmin(ctx);
+        // Referrals und Abrechnungen zeigen auf die App; ohne sie ließe sich die Provision nicht mehr abrechnen
+        for (const table of ["affiliate_referral", "affiliate_renewal"] as const) {
+            const used = await ctx.db.query(table).withIndex("by_app", (q) => q.eq("appId", args.appId)).first();
+            if (used) {
+                throw new ConvexError("Für diese App gibt es Affiliate-Referrals oder Verlängerungen. Sie kann nicht gelöscht werden.");
+            }
+        }
         await ctx.db.delete(args.appId);
     },
 });

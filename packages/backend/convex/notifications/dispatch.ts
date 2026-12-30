@@ -3,6 +3,7 @@ import { internal } from "../_generated/api";
 import { v, Infer } from "convex/values";
 import { Doc, Id } from "../_generated/dataModel";
 import { commissionForPayment } from "../affiliate_profiles/stats";
+import { formatEur, formatMonth } from "../affiliate_statements/mailText";
 import { kindsForRole, NotificationKind } from "./kinds";
 
 /**
@@ -21,6 +22,18 @@ const eventValidator = v.union(
     isRenewal: v.boolean(),
   }),
   v.object({ type: v.literal("affiliate_trial"), referralId: v.id("affiliate_referral") }),
+  // Gemeldet nur aus affiliate_statements/events.ts, dort steht auch, wie oft
+  v.object({
+    type: v.literal("affiliate_statement"),
+    what: v.union(
+      v.literal("issued"), v.literal("paid"), v.literal("cancelled"), v.literal("data_missing"), v.literal("bank_changed"),
+      v.literal("run_done"), v.literal("run_failed"), v.literal("pdf_failed"), v.literal("mail_failed"),
+    ),
+    profileId: v.optional(v.id("affiliate_profiles")),
+    statementId: v.optional(v.id("affiliate_statement")),
+    // Ergebnis des Laufs; fehlt es bei "run_failed", war der Kurs nicht abrufbar
+    summary: v.optional(v.object({ issued: v.number(), drafts: v.number(), failed: v.number(), grossEurCents: v.number() })),
+  }),
 );
 export type NotificationEvent = Infer<typeof eventValidator>;
 
@@ -123,9 +136,10 @@ async function buildMessages(ctx: MutationCtx, event: NotificationEvent): Promis
         });
       }
 
-      // Ein deaktivierter Affiliate bekommt keinen Push zu Zahlungen ohne Provision
-      const own = affiliate && payment.commissionable !== false
-        ? await toUsers(ctx, event.type, [affiliate], {
+      // Deaktiviert oder gesperrt: der Affiliate bekommt dafür nichts und erfährt davon auch nichts
+      const earner = payment.commissionable !== false && !payment.blocked ? affiliate : null;
+      const own = earner
+        ? await toUsers(ctx, event.type, [earner], {
             text: (t) =>
               commission > 0
                 ? {
@@ -147,7 +161,7 @@ async function buildMessages(ctx: MutationCtx, event: NotificationEvent): Promis
       const admins = await toUsers(
         ctx,
         event.type,
-        (await usersOfType(ctx, "admin")).filter((u) => u._id !== affiliate?._id),
+        (await usersOfType(ctx, "admin")).filter((u) => u._id !== earner?._id),
         {
           text: (t) => ({
             title: `💸 ${formatUsd(payment.price ?? 0, t)} · ${appName}`,
@@ -163,7 +177,9 @@ async function buildMessages(ctx: MutationCtx, event: NotificationEvent): Promis
       const referral = await ctx.db.get(event.referralId);
       if (!referral || isSilentSandbox(referral.environment)) return [];
       const profile = await ctx.db.get(referral.affiliateId);
-      const affiliate = profile?.userId ? await ctx.db.get(profile.userId) : null;
+      // Bringt keine Provision, wie bei den Zahlungen
+      if (!profile?.isActive || referral.blocked) return [];
+      const affiliate = profile.userId ? await ctx.db.get(profile.userId) : null;
       if (!affiliate) return [];
       const appName = await getAppName(ctx, referral.appId);
       return await toUsers(ctx, event.type, [affiliate], {
@@ -172,6 +188,145 @@ async function buildMessages(ctx: MutationCtx, event: NotificationEvent): Promis
           body: t(`Jemand testet ${appName} über deinen Code.`, `Someone is trying ${appName} through your code.`),
         }),
         data: { url: "/" },
+      });
+    }
+
+    case "affiliate_statement":
+      return await statementMessages(ctx, event);
+  }
+}
+
+// Ziele in der App. Ältere Versionen kennen /payout und /billing nicht und öffnen sich dann nur (OpenFromNotification in _layout.tsx).
+const BILLING_URL = "/billing";
+const payoutUrl = (statementId: Id<"affiliate_statement">) => `/payout/${statementId}`;
+const ADMIN_URL = "/affiliates";
+
+async function statementMessages(
+  ctx: MutationCtx,
+  { what, profileId, statementId, summary }: Extract<NotificationEvent, { type: "affiliate_statement" }>,
+): Promise<Message[]> {
+  const statement = statementId ? await ctx.db.get(statementId) : null;
+  const profile = profileId ? await ctx.db.get(profileId) : null;
+  const affiliate = profile?.userId ? await ctx.db.get(profile.userId) : null;
+  type Text = (t: Translate) => { title: string; body: string };
+  const toAffiliate = async (url: string, text: Text) =>
+    affiliate ? await toUsers(ctx, "affiliate_statement", [affiliate], { text, data: { url } }) : [];
+  // Ein Affiliate, der selbst Admin ist, bekommt nur seine eigene Nachricht
+  const toAdmins = async (text: Text) =>
+    await toUsers(ctx, "affiliate_statement", (await usersOfType(ctx, "admin")).filter((u) => u._id !== affiliate?._id), { text, data: { url: ADMIN_URL } });
+  const eur = (cents: number, t: Translate) => t(formatEur(cents, "de"), formatEur(cents, "en"));
+  const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+
+  switch (what) {
+    case "issued":
+    case "paid": {
+      // Inzwischen storniert oder zurückgesetzt
+      if (!statement || (what === "paid" ? statement.status !== "paid" : statement.status === "cancelled")) return [];
+      const { periodYear, periodMonth, grossEurCents } = statement;
+      const month = (t: Translate) => t(formatMonth(periodYear, periodMonth, "de"), formatMonth(periodYear, periodMonth, "en"));
+      return await toAffiliate(payoutUrl(statement._id), (t) =>
+        what === "paid"
+          ? {
+              title: t(`💸 ${eur(grossEurCents, t)} ausgezahlt`, `💸 ${eur(grossEurCents, t)} paid out`),
+              body: t(`Deine Provision für ${month(t)} ist unterwegs.`, `Your commission for ${month(t)} is on its way.`),
+            }
+          : statement.status === "paid" // das PDF kam erst nach der Zahlung
+            ? {
+                title: t("PDF zur Abrechnung ist da", "Your statement PDF is ready"),
+                body: t(`Das PDF zu deiner Abrechnung für ${month(t)} ist jetzt da.`, `The PDF for your ${month(t)} statement is now ready.`),
+              }
+            : { title: t("Neue Abrechnung", "New statement"), body: `${month(t)}: ${eur(grossEurCents, t)}` });
+    }
+
+    case "cancelled": {
+      const original = statement?.cancels && (await ctx.db.get(statement.cancels));
+      if (!original) return [];
+      // Das Storno-Dokument, es nennt die Nummer des Originals
+      return await toAffiliate(payoutUrl(statement._id), (t) => ({
+        title: t("Abrechnung storniert", "Statement cancelled"),
+        body: t(`Die Abrechnung ${original.number} gilt nicht mehr.`, `Statement ${original.number} is no longer valid.`),
+      }));
+    }
+
+    case "data_missing":
+      return await toAffiliate(BILLING_URL, (t) => ({
+        title: t("Abrechnungsdaten fehlen", "Billing details missing"),
+        body: t("Ergänze sie, damit wir dich auszahlen können.", "Add them so we can pay you."),
+      }));
+
+    case "bank_changed": {
+      if (!profile) return [];
+      const own = await toAffiliate(BILLING_URL, (t) => ({
+        title: t("Bankverbindung geändert", "Payout account changed"),
+        body: t("Warst du das nicht? Dann melde dich sofort bei uns.", "Wasn't you? Contact us right away."),
+      }));
+      const pending = await ctx.db
+        .query("affiliate_statement")
+        .withIndex("by_affiliate", (q) => q.eq("affiliateId", profile._id))
+        .filter((q) => q.eq(q.field("status"), "pending"))
+        .first();
+      if (!pending) return own;
+      const name = affiliate?.name ?? profile.name ?? profile.affiliateCode;
+      const admins = await toAdmins((t) => ({
+        title: `${t("Bankverbindung geändert", "Payout account changed")} · ${name}`,
+        body: t("Es gibt eine offene Abrechnung. Prüf das Konto vor dem Überweisen.", "There is an open statement. Check the account before you pay."),
+      }));
+      return [...own, ...admins];
+    }
+
+    case "run_done": {
+      if (!summary) return [];
+      const { issued, drafts, failed, grossEurCents } = summary;
+      return await toAdmins((t) => ({
+        title: failed > 0
+          ? t("Abrechnungslauf mit Fehlern beendet", "Statement run finished with errors")
+          : t("Abrechnungslauf fertig", "Statement run finished"),
+        body: t(
+          `${count(issued, "Abrechnung", "Abrechnungen")}, ${eur(grossEurCents, t)}. ${count(drafts, "Entwurf", "Entwürfe")}, ${failed} fehlgeschlagen.${failed > 0 ? " Den Grund findest du in den Convex-Logs." : ""}`,
+          `${count(issued, "statement", "statements")}, ${eur(grossEurCents, t)}. ${count(drafts, "draft", "drafts")}, ${failed} failed.${failed > 0 ? " See the Convex logs for the reason." : ""}`,
+        ),
+      }));
+    }
+
+    case "run_failed":
+      return await toAdmins((t) =>
+        summary
+          ? {
+              title: t("Abrechnung fehlgeschlagen", "Statements failed"),
+              body: t(
+                `${count(summary.failed, "Affiliate konnte", "Affiliates konnten")} nicht abgerechnet werden. Den Grund findest du in den Convex-Logs.`,
+                `${count(summary.failed, "affiliate", "affiliates")} could not be processed. See the Convex logs for the reason.`,
+              ),
+            }
+          : {
+              title: t("Abrechnungslauf verschoben", "Statement run delayed"),
+              body: t(
+                "Der EZB-Wechselkurs ist nicht abrufbar. Wir versuchen es jede Stunde erneut.",
+                "The ECB exchange rate is unavailable. We'll retry every hour.",
+              ),
+            });
+
+    case "pdf_failed":
+      if (!statement || statement.pdfStorageId) return [];
+      return await toAdmins((t) => ({
+        title: `${t("PDF fehlgeschlagen", "PDF failed")} · ${statement.number}`,
+        body: t("Das PDF konnte nicht erstellt werden. Der Affiliate wurde nicht benachrichtigt.", "The PDF could not be created. The affiliate has not been notified."),
+      }));
+
+    case "mail_failed": {
+      if (!profile) return [];
+      const name = affiliate?.name ?? profile.name ?? profile.affiliateCode;
+      // An alle Admins, auch wenn es die eigene E-Mail ist
+      return await toUsers(ctx, "affiliate_statement", await usersOfType(ctx, "admin"), {
+        text: (t) => ({
+          title: `${t("E-Mail nicht verschickt", "Email not sent")} · ${name}`,
+          body: `${
+            statement
+              ? t("Du kannst sie auf der Seite „Payments“ erneut senden.", "You can send it again on the Payments page.")
+              : t("Es ging um fehlende oder geänderte Abrechnungsdaten. Sag am besten selbst Bescheid.", "It was about missing or changed billing details. Best let them know yourself.")
+          } ${t("Es können weitere E-Mails betroffen sein.", "Other emails may be affected too.")}`,
+        }),
+        data: { url: ADMIN_URL },
       });
     }
   }

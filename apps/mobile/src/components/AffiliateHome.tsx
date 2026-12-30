@@ -4,6 +4,7 @@ import * as Clipboard from "expo-clipboard";
 import * as Haptics from "expo-haptics";
 import { useQuery } from "convex/react";
 import { api } from "@backend/api";
+import { AffiliateNotices } from "./AffiliateNotices";
 import { EnvironmentSwitch } from "./EnvironmentSwitch";
 import { useRange } from "./RangePicker";
 import { Card, Empty, Loading, Row, Screen, Stat, Txt } from "./ui";
@@ -36,6 +37,7 @@ export function AffiliateHome() {
   return (
     <Screen>
       <Txt variant="title">Hey{user.name ? `, ${user.name}` : ""} 👋</Txt>
+      <AffiliateNotices />
       <EnvironmentSwitch />
 
       {showEarnings && (
@@ -87,7 +89,7 @@ export function AffiliateHome() {
                   last={index === payments.length - 1}
                   title={`${payment.appName} · ${payment.isRenewal ? t("Verlängerung", "Renewal") : t("Neuer Kunde", "New customer")}`}
                   subtitle={`${formatDateTime(payment.paidAt)}${payment.isRefunded ? t(" · Erstattet", " · Refunded") : ""}`}
-                  right={
+                  right={payment.isBlocked ? <Txt color={colors.muted}>{t("Gesperrt", "Blocked")}</Txt> : (
                     <Txt
                       style={[
                         { fontFamily: fonts.bold, fontVariant: ["tabular-nums"] },
@@ -97,7 +99,7 @@ export function AffiliateHome() {
                     >
                       +{formatUsd(payment.commission)}
                     </Txt>
-                  }
+                  )}
                 />
               ))}
             </Card>
@@ -108,7 +110,7 @@ export function AffiliateHome() {
   );
 }
 
-function describeDeal(profile: { commissionType: string; commissionAmount: number; commissionOnRenewals?: boolean }) {
+export function describeDeal(profile: { commissionType: string; commissionAmount: number; commissionOnRenewals?: boolean }) {
   if (profile.commissionType === "flat") return `${t("Pauschale", "Flat fee")}: ${formatUsd(profile.commissionAmount)}`;
   const amount =
     profile.commissionType === "percentage"

@@ -2,8 +2,11 @@ import { useState } from "react";
 import { Alert, Linking, Switch, View } from "react-native";
 import { useAuth } from "@clerk/expo";
 import { useMutation, useQuery } from "convex/react";
+import { useRouter } from "expo-router";
 import { api } from "@backend/api";
+import { Chevron } from "@/components/OpenItems";
 import { Button, Card, Row, Screen, Txt } from "@/components/ui";
+import { useAffiliateData } from "@/lib/affiliateData";
 import { errorMessage } from "@/lib/format";
 import { clearSavedPushToken, getSavedPushToken } from "@/lib/push";
 import { usePushProblem } from "@/lib/pushProblem";
@@ -13,7 +16,7 @@ import { t } from "@/lib/i18n";
 
 const ROLES = { admin: "Admin", affiliate: "Affiliate", support: "Support", creator: "Creator" };
 
-const KIND_LABELS = {
+const KIND_LABELS: Record<string, string | undefined> = {
   new_ticket: t("Neue Tickets", "New tickets"),
   ticket_reply: t("Antworten auf Tickets", "Ticket replies"),
   new_bug: t("Neue Bugs", "New bugs"),
@@ -21,10 +24,16 @@ const KIND_LABELS = {
   affiliate_payment: t("Neue Zahlungen", "New payments"),
   affiliate_trial: t("Neue Testphasen", "New trials"),
   affiliate_refund: t("Rückerstattungen", "Refunds"),
+  affiliate_statement: t("Abrechnungen", "Statements"),
 };
+
+/** Kennt diese App-Version eine neue Art noch nicht, steht dort die Bezeichnung vom Server. */
+const kindLabel = (setting: { kind: string; label: string }) => KIND_LABELS[setting.kind] ?? setting.label;
 
 export default function SettingsScreen() {
   const { user } = useSession();
+  const router = useRouter();
+  const { dataMissing } = useAffiliateData();
   const { signOut } = useAuth();
   const pushProblem = usePushProblem();
   const settings = useQuery(api.notifications.queries.getMySettings);
@@ -60,6 +69,23 @@ export default function SettingsScreen() {
     <Screen>
       <Txt variant="title">{t("Einstellungen", "Settings")}</Txt>
 
+      {user.type === "affiliate" && (
+        <Card>
+          <Row
+            last
+            title={t("Abrechnungsdaten", "Billing details")}
+            subtitle={dataMissing ? t("Es fehlen noch Angaben", "Some details are missing") : undefined}
+            onPress={() => router.push("/billing")}
+            right={
+              <>
+                {dataMissing && <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: colors.yellow }} />}
+                <Chevron />
+              </>
+            }
+          />
+        </Card>
+      )}
+
       {settings && settings.length > 0 && (
         <View style={{ gap: 12 }}>
           <Txt variant="heading">{t("Benachrichtigungen", "Notifications")}</Txt>
@@ -77,10 +103,10 @@ export default function SettingsScreen() {
               <Row
                 key={setting.kind}
                 last={index === settings.length - 1}
-                title={KIND_LABELS[setting.kind]}
+                title={kindLabel(setting)}
                 right={
                   <Switch
-                    accessibilityLabel={KIND_LABELS[setting.kind]}
+                    accessibilityLabel={kindLabel(setting)}
                     value={setting.enabled}
                     onValueChange={(enabled) => {
                       setEnabled({ kind: setting.kind, enabled }).catch((error) =>

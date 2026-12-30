@@ -5,6 +5,7 @@ import { useQuery, useMutation, useAction } from "convex/react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { api } from "@repo/backend/convex/_generated/api";
 import { Id } from "@repo/backend/convex/_generated/dataModel";
+import { convexErrorText } from "@/lib/convex/error-text";
 import { CheckCircle2, Plus } from "lucide-react";
 
 // ─── App Selection Pills ─────────────────────────────────────────────────────
@@ -353,7 +354,7 @@ function AppSettingsForm({ appId }: { appId: Id<"apps"> }) {
             await deleteApp({ appId });
             router.push("/admin/apps");
         } catch (err) {
-            setError(err instanceof Error ? err.message : "Failed to delete app.");
+            setError(convexErrorText(err) ?? "Failed to delete app.");
             setIsSubmitting(false);
         }
     };

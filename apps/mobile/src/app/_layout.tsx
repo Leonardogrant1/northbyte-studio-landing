@@ -10,10 +10,15 @@ import { Stack, useRouter, type Href } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
 import { api } from "@backend/api";
+import { AppPicker } from "@/components/AppPicker";
 import { Button, Loading, Txt } from "@/components/ui";
+import { Waiting } from "@/components/Waiting";
+import { AffiliateDataProvider } from "@/lib/affiliateData";
+import { isPaymentsUrl } from "@/lib/paymentsUrl";
 import { PushProvider } from "@/lib/pushProblem";
 import { SessionProvider, type CurrentUser } from "@/lib/session";
 import { colors, fonts } from "@/lib/theme";
+import { useAuthWithRetry } from "@/lib/useAuthWithRetry";
 import { t } from "@/lib/i18n";
 
 const convexUrl = process.env.EXPO_PUBLIC_CONVEX_URL;
@@ -35,7 +40,7 @@ export default function RootLayout() {
 
   return (
     <ClerkProvider publishableKey={publishableKey!} tokenCache={tokenCache}>
-      <ConvexProviderWithClerk client={convex} useAuth={useAuth}>
+      <ConvexProviderWithClerk client={convex} useAuth={useAuthWithRetry}>
         <StatusBar style="light" />
         <RootNavigator />
       </ConvexProviderWithClerk>
@@ -48,7 +53,7 @@ function RootNavigator() {
   const { isLoading, isAuthenticated } = useConvexAuth();
   const user = useQuery(api.users.queries.getCurrentUser, isAuthenticated ? {} : "skip");
 
-  if (!isLoaded || isLoading || (isAuthenticated && user === undefined)) return <Loading />;
+  if (!isLoaded || isLoading || (isAuthenticated && user === undefined)) return <Waiting />;
   if (isSignedIn && !isAuthenticated) {
     return <Connecting />;
   }
@@ -59,8 +64,10 @@ function RootNavigator() {
   return (
     <SessionProvider key={user._id} user={user}>
       <PushProvider>
-        <Navigator user={user} />
-        <OpenFromNotification user={user} />
+        <AffiliateDataProvider>
+          <Navigator user={user} />
+          <OpenFromNotification user={user} />
+        </AffiliateDataProvider>
       </PushProvider>
     </SessionProvider>
   );
@@ -90,7 +97,20 @@ function Navigator({ user }: { user: CurrentUser | null }) {
       <Stack.Protected guard={isAdmin || user?.type === "support"} redirectTo={start}>
         <Stack.Screen name="ticket/[id]" options={{ title: "Ticket" }} />
       </Stack.Protected>
+      <Stack.Protected guard={user?.type === "affiliate"} redirectTo={start}>
+        <Stack.Screen name="payout/[id]" options={{ title: t("Dokument", "Document") }} />
+        <Stack.Screen name="billing" options={{ title: t("Abrechnungsdaten", "Billing details") }} />
+      </Stack.Protected>
       <Stack.Protected guard={isAdmin} redirectTo={start}>
+        <Stack.Screen
+          name="affiliate/[id]"
+          options={{
+            title: "Affiliate",
+            headerRight: () => <AppPicker />,
+            // iOS 26 legt sonst eine zweite Glas-Hülle um die Auswahl; auf Android gilt headerRight
+            unstable_headerRightItems: () => [{ type: "custom", element: <AppPicker edgeInset={0} />, hidesSharedBackground: true }],
+          }}
+        />
         <Stack.Screen name="bug/[id]" options={{ title: "Bug" }} />
         <Stack.Screen name="feature/[id]" options={{ title: t("Feature-Wunsch", "Feature request") }} />
       </Stack.Protected>
@@ -109,7 +129,9 @@ function OpenFromNotification({ user }: { user: CurrentUser }) {
     if (typeof url !== "string") return;
     if (/^\/(ticket|bug|feature)\/[a-z0-9]+$/i.test(url)) router.push(url as Href);
     else if (url === "/" || url === "/affiliates") router.navigate(url);
-  }, [response, router, user._id]);
+    // Admins mit eigenem Affiliate-Profil haben diese Bildschirme nicht
+    else if (isPaymentsUrl(url)) router.navigate(user.type === "affiliate" ? (url as Href) : "/");
+  }, [response, router, user._id, user.type]);
   return null;
 }
 

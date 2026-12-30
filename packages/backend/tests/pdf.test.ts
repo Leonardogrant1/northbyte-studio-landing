@@ -3,58 +3,16 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import fontkit from "@pdf-lib/fontkit";
-import { decodePDFRawStream, PDFArray, PDFDict, PDFDocument, PDFName, PDFRawStream } from "pdf-lib";
+import { decodePDFRawStream, PDFArray, PDFDocument, type PDFRawStream } from "pdf-lib";
 import { describe, expect, test, vi } from "vitest";
 import { totals } from "../convex/affiliate_statements/calc";
 import { NOTO_SANS_BOLD, NOTO_SANS_REGULAR } from "../convex/affiliate_statements/fonts";
 import {
   maskEmail, renderStatement, statementLanguage, unsupportedCharacters, type StatementPdfData, type StatementPdfLine,
 } from "../convex/affiliate_statements/render";
+import { LOGO_HEIGHT, LOGO_WIDTH } from "../convex/affiliate_statements/logo";
 import { TAX_NOTES } from "../convex/affiliate_statements/tax";
-
-// ---------- Text samt Position aus einem PDF lesen ----------
-
-type Item = { page: number; x: number; y: number; right: number; size: number; text: string };
-
-async function extract(bytes: Uint8Array): Promise<{ pages: number; items: Item[]; text: string }> {
-  const doc = await PDFDocument.load(bytes);
-  const scratch = await PDFDocument.create();
-  scratch.registerFontkit(fontkit);
-  const metrics = {
-    regular: await scratch.embedFont(NOTO_SANS_REGULAR),
-    bold: await scratch.embedFont(NOTO_SANS_BOLD),
-  };
-  const decode = (s: PDFRawStream) => new TextDecoder("latin1").decode(decodePDFRawStream(s).decode());
-  const items: Item[] = [];
-
-  doc.getPages().forEach((page, pageIndex) => {
-    const fonts = new Map<string, { chars: Map<string, string>; bold: boolean }>();
-    const fontDict = page.node.Resources()!.lookup(PDFName.of("Font"), PDFDict);
-    for (const [name] of fontDict.entries()) {
-      const font = fontDict.lookup(name, PDFDict);
-      const cmap = decode(font.lookup(PDFName.of("ToUnicode")) as PDFRawStream);
-      const chars = new Map<string, string>();
-      for (const m of cmap.matchAll(/^<([0-9A-F]{4})> <([0-9A-F]+)>$/gim)) {
-        chars.set(m[1].toUpperCase(), String.fromCharCode(...m[2].match(/.{4}/g)!.map((h) => parseInt(h, 16))));
-      }
-      fonts.set(name.asString(), { chars, bold: String(font.get(PDFName.of("BaseFont"))).includes("Bold") });
-    }
-    const contents = page.node.Contents()!;
-    const streams = contents instanceof PDFArray
-      ? contents.asArray().map((ref) => doc.context.lookup(ref) as PDFRawStream)
-      : [contents as unknown as PDFRawStream];
-    const code = streams.map(decode).join("\n");
-    for (const m of code.matchAll(/(\/\S+) ([\d.]+) Tf[\s\S]*?1 0 0 1 (\S+) (\S+) Tm\s*<([0-9A-Fa-f]*)> Tj/g)) {
-      const font = fonts.get(m[1])!;
-      const text = (m[5].toUpperCase().match(/.{4}/g) ?? []).map((g) => font.chars.get(g) ?? "?").join("");
-      const size = Number(m[2]);
-      const x = Number(m[3]);
-      const right = x + (font.bold ? metrics.bold : metrics.regular).widthOfTextAtSize(text, size);
-      items.push({ page: pageIndex, x, y: Number(m[4]), right, size, text });
-    }
-  });
-  return { pages: doc.getPageCount(), items, text: items.map((i) => i.text).join("\n") };
-}
+import { extract, type Item } from "./pdf-text";
 
 /** Nichts ragt aus dem Rand, und nichts auf derselben Höhe überlappt. */
 function expectCleanLayout(items: Item[]) {
@@ -410,6 +368,69 @@ describe("Inhalt", () => {
     const { text } = await extract(await renderStatement(statement([line({ paidAt: Date.UTC(2027, 0, 31, 22, 59) }), line({ paidAt: Date.UTC(2026, 11, 31, 23) })])));
     expect(text).toContain("31.01.2027");
     expect(text).toContain("01.01.2027");
+  });
+});
+
+describe("Branding", () => {
+  /** Rechtecke, an denen das Logo platziert ist, je Seite. */
+  async function logos(bytes: Uint8Array) {
+    const doc = await PDFDocument.load(bytes);
+    return doc.getPages().map((page) => {
+      const contents = page.node.Contents()!;
+      const streams = contents instanceof PDFArray ? contents.asArray().map((ref) => doc.context.lookup(ref) as PDFRawStream) : [contents as unknown as PDFRawStream];
+      const code = streams.map((s) => new TextDecoder("latin1").decode(decodePDFRawStream(s).decode())).join("\n");
+      return [...code.matchAll(/([\d.]+) 0 0 ([\d.]+) ([\d.]+) ([\d.]+) cm\s*\/Logo\S* Do/g)].map((m) => {
+        const [sx, sy, x, y] = m.slice(1).map(Number);
+        return { sx, sy, x, y, right: x + sx * LOGO_WIDTH, top: y + sy * LOGO_HEIGHT };
+      });
+    });
+  }
+
+  test("Logo auf jeder Seite, unverzerrt, im Rand, ohne Text darunter; Marke in der Fußzeile", async () => {
+    // sehr lange Dokumentnummer: Titel und Anlagen-Kopf müssen dem Logo ausweichen
+    const long = { ...samples.cancellation, number: "GS-2027-" + "0".repeat(60), cancelledNumber: "GS-2027-" + "1".repeat(60) };
+    for (const data of [...Object.values(samples), long]) {
+      const bytes = await renderStatement(data);
+      const { items, pages } = await extract(bytes);
+      const placed = await logos(bytes);
+      expect(placed).toHaveLength(pages);
+      placed.forEach((onPage, p) => {
+        expect(onPage).toHaveLength(1);
+        const [logo] = onPage;
+        expect(logo.sx).toBe(logo.sy);
+        expect(logo.right).toBeLessThanOrEqual(555.4);
+        expect(logo.top).toBeLessThanOrEqual(820);
+        for (const i of items.filter((o) => o.page === p)) {
+          const apart = i.right <= logo.x || i.y >= logo.top || i.y + i.size * 0.75 <= logo.y;
+          expect(apart, `„${i.text}“ liegt auf dem Logo`).toBe(true);
+        }
+        expect(items.some((i) => i.page === p && i.y < 40 && i.text.includes("NorthByte Studio · northbyte.studio"))).toBe(true);
+      });
+    }
+  });
+
+  test("Seite 1 bleibt eine Seite: zwei USt.-Sätze, drei Hinweise, alle Zeilen, lange Anschrift", async () => {
+    const d = statement([...samples.mixed.lines, line({ kind: "reversal", fxRate: 1.0921, ...withNote("small_business") })], {
+      recipient: samples.small_business.recipient,
+    });
+    expect(d.totals.vat).toHaveLength(2);
+    const { items, pages } = await extract(await renderStatement(d));
+    expect(pages).toBe(2);
+    expect(items.find((i) => i.text.startsWith("Auszahlung"))!.page).toBe(0);
+    expect(items.find((i) => i.page === 1)!.text).toMatch(/^Anlage zu/);
+  });
+
+  test("Marke ersetzt nie den Aussteller", async () => {
+    const { items } = await extract(await renderStatement(samples.regular));
+    expect(items.some((i) => i.page === 0 && i.text === "Beispiel Studio" && i.y > 600)).toBe(true);
+    expect(items.filter((i) => i.text.includes("NorthByte")).every((i) => i.y < 40)).toBe(true);
+  });
+
+  test("gleiche Bytes mit Logo, für jedes Beispiel", async () => {
+    for (const data of Object.values(samples)) {
+      const [a, b] = [await renderStatement(data), await renderStatement(data)];
+      expect(Buffer.from(a).equals(Buffer.from(b))).toBe(true);
+    }
   });
 });
 

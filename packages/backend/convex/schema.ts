@@ -47,6 +47,14 @@ export const issuerFields = {
 
 // Vom Admin gesperrte Zahlung, z.B. bei Betrug: keine Provision
 const blocked = v.optional(v.object({ at: v.number(), by: v.id("users"), reason: v.string() }));
+// Wer die letzte Sperre wann aufgehoben hat
+const unblocked = v.optional(v.object({ at: v.number(), by: v.id("users") }));
+
+// Gekürzte Bankverbindung, wie sie der Affiliate und das PDF zeigen
+const maskedPayout = v.optional(v.union(
+    v.object({ method: v.literal("iban"), last4: v.string() }),
+    v.object({ method: v.literal("paypal"), maskedEmail: v.string() }),
+));
 
 export default defineSchema({
     users: defineTable({
@@ -70,8 +78,10 @@ export default defineSchema({
         commissionOnRenewals: v.optional(v.boolean()),
         isActive: v.boolean(),
         appIds: v.optional(v.array(v.id("apps"))), // Apps, in denen der Code gilt; undefined/leer = nirgends (strikt)
-        // Offener Saldo, wenn der letzte Lauf kein Dokument ergab (Summe ≤ 0)
+        // Offener Minusbetrag inkl. USt., wenn der letzte Lauf kein Dokument ergab (Summe ≤ 0)
         openBalanceEurCents: v.optional(v.number()),
+        // Ende des Zeitraums (exklusiv), bis zu dem Verkäufe in openBalanceEurCents stecken; steht nur zusammen damit
+        openBalanceEndMs: v.optional(v.number()),
     }).index("by_user", ["userId"]),
 
     // Bank- und Steuerdaten, höchstens eine Zeile pro Profil. Nur über affiliate_billing/* lesen und schreiben.
@@ -82,6 +92,7 @@ export default defineSchema({
         consentAt: v.optional(v.number()),
         consentBy: v.optional(v.id("users")),    // Affiliate selbst oder Admin
         consentNote: v.optional(v.string()),     // nur bei Eintrag durch den Admin
+        accountChangedAt: v.optional(v.number()), // letzter Wechsel des Kontos; fehlt, solange es das erste ist
         updatedAt: v.number(),
     }).index("by_affiliate", ["affiliateId"]),
 
@@ -102,6 +113,9 @@ export default defineSchema({
         // Kopien zum Zeitpunkt der Ausstellung
         issuer: v.optional(v.object(partyFields)),
         recipient: v.optional(v.object(partyFields)),
+        taxStatus: v.optional(billingFields.taxStatus),
+        // Nur gekürzt; das vollständige Konto steht erst beim Bezahlen in paidAccount
+        payout: maskedPayout,
         usdCents: v.number(),
         netEurCents: v.number(),
         // rate ist ein Bruch: 0.19 = 19 %
@@ -112,10 +126,18 @@ export default defineSchema({
         issuedAt: v.optional(v.number()),
         pdfStorageId: v.optional(v.id("_storage")),
         pdfError: v.optional(v.string()),
+        // E-Mails an den Affiliate, die auch nach dem letzten Versuch nicht rausgingen, je Art höchstens eine. Nur für Admins
+        mailError: v.optional(v.array(v.object({
+            what: v.union(v.literal("issued"), v.literal("paid"), v.literal("cancelled")),
+            code: v.string(),                         // MailErrorCode, nie Adresse, Name oder Text des Mailservers
+            at: v.optional(v.number()),               // wie im ursprünglichen Auftrag, für dieselbe Message-ID
+            failedAt: v.number(),
+        }))),
         paidAt: v.optional(v.number()),
         paidMethod: v.optional(v.literal("manual")),
         paidReference: v.optional(v.string()),
-        // Beim Bezahlen verwendete Bankverbindung
+        // Beim Bezahlen verwendete Bankverbindung: vollständig nur für Admins, gekürzt für den Affiliate
+        paidTo: maskedPayout,
         paidAccount: v.optional(v.object({
             payoutMethod: billingFields.payoutMethod,
             accountHolder: billingFields.accountHolder,
@@ -124,14 +146,26 @@ export default defineSchema({
             paypalEmail: billingFields.paypalEmail,
         })),
         cancelledAt: v.optional(v.number()),
-        cancels: v.optional(v.id("affiliate_statement")), // bei "cancellation": das stornierte Dokument
+        // Bei "cancellation": das stornierte Dokument. Ein Storno-Dokument hat selbst immer den Status "cancelled".
+        cancels: v.optional(v.id("affiliate_statement")),
+        // Jeder Statuswechsel nach dem Ausstellen; by fehlt nur, wenn kein Mensch ihn ausgelöst hat
+        statusLog: v.optional(v.array(v.object({
+            status: v.union(v.literal("pending"), v.literal("paid"), v.literal("cancelled")),
+            at: v.number(),
+            by: v.optional(v.id("users")),
+            // Nur bei "paid": bleibt hier auch nach „doch nicht bezahlt“ stehen
+            reference: v.optional(v.string()),
+            account: maskedPayout,
+        }))),
+        openedAt: v.optional(v.number()),             // vom Affiliate zum ersten Mal geöffnet
         createdAt: v.number(),
     })
         .index("by_affiliate", ["affiliateId"])
         .index("by_status", ["status"])
         .index("by_period", ["periodYear", "periodMonth"])
         .index("by_issuer", ["issuerId"])
-        .index("by_pdf", ["pdfStorageId"]),
+        // Verknüpfte Datei finden; ausgestellte Dokumente ohne PDF und ohne Fehler, älteste zuerst
+        .index("by_pdf", ["pdfStorageId", "pdfError", "issuedAt"]),
 
     // Eingefrorene Zeilen. Eine Zahlung kann mehrere gleiche Zeilen haben (siehe computeLines).
     affiliate_statement_item: defineTable({
@@ -167,6 +201,16 @@ export default defineSchema({
         year: v.number(),
         value: v.number(),
     }).index("by_prefix_year", ["prefix", "year"]),
+
+    // Letzter fertiger Lauf je Abrechnungsmonat; Anzahl der Abrechnungen dieses Monats, Entwürfe und Fehler des Laufs
+    affiliate_statement_run: defineTable({
+        periodYear: v.number(),
+        periodMonth: v.number(),                      // 1-12
+        finishedAt: v.number(),
+        issued: v.number(),
+        drafts: v.number(),
+        failed: v.number(),
+    }).index("by_period", ["periodYear", "periodMonth"]),
 
     creator_application: defineTable({
         name: v.string(),
@@ -231,9 +275,12 @@ export default defineSchema({
         uncancelledAt: v.optional(v.number()),
         refundedAt: v.optional(v.number()),
         blocked,
+        unblocked,
         createdAt: v.number(),
     })
         .index("by_affiliate", ["affiliateId"])
+        .index("by_app", ["appId"])
+        .index("by_blocked", ["blocked.at"])
         .index("by_rc_user", ["revenueCatUserId"]),
 
     // Eine Zeile pro Abo-Verlängerung eines geworbenen Users (die erste Zahlung steht in affiliate_referral).
@@ -259,9 +306,12 @@ export default defineSchema({
         )),
         refundedAt: v.optional(v.number()),
         blocked,
+        unblocked,
         createdAt: v.number(),
     })
         .index("by_affiliate", ["affiliateId"])
+        .index("by_app", ["appId"])
+        .index("by_blocked", ["blocked.at"])
         .index("by_referral", ["referralId"])
         .index("by_transaction", ["transactionId"]),
 
@@ -299,6 +349,8 @@ export default defineSchema({
         aiLabVisible: v.optional(v.boolean()),
         // Provision auch auf Verlängerungen; fehlt = nur erste Zahlung (wie bisher)
         commissionOnRenewals: v.optional(v.boolean()),
+        // Sprache der Einladungsmail; fehlt = Deutsch (ältere Einladungen)
+        language: v.optional(v.union(v.literal("de"), v.literal("en"))),
     })
         .index("by_email", ["email"])
         .index("by_token", ["token"]),
@@ -531,6 +583,7 @@ export default defineSchema({
     notification_throttle: defineTable({
         key: v.string(),
         lastAt: v.number(),
+        count: v.optional(v.number()), // nur bei Tageslimits: Anzahl am Tag von lastAt; fehlt = 1
     }).index("by_key", ["key"]),
 
     ticket_counter: defineTable({
