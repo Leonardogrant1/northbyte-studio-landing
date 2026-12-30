@@ -4,6 +4,19 @@ const TZ = "Europe/Berlin";
 /** Erster Abrechnungsmoment: 1. Januar 2027, 00:00 Berlin (= 31.12.2026 23:00 UTC). */
 export const START_MS = Date.UTC(2026, 11, 31, 23);
 
+/**
+ * Probemonat nach altem Vertrag (Mindestbetrag, eigener Zeitraum, teils Pfund): wird von Hand abgerechnet, das System
+ * übernimmt erst Zahlungen ab hier. Alessandro ab 11. Februar, Baron ab 3. Februar 2027, jeweils 00:00 Berlin.
+ * Dauerhaft nötig, sonst würden die von Hand bezahlten Zahlungen nachträglich abgerechnet.
+ */
+const MANUAL_UNTIL: ReadonlyMap<string, number> = new Map([
+  ["AP10", Date.UTC(2027, 1, 10, 23)],
+  ["BARON47", Date.UTC(2027, 1, 2, 23)],
+]);
+
+/** Ab wann das System die Zahlungen eines Affiliates abrechnet. */
+export const billedFromMs = (affiliateCode: string): number => MANUAL_UNTIL.get(affiliateCode) ?? START_MS;
+
 const fmt = new Intl.DateTimeFormat("en-US", {
   timeZone: TZ, hourCycle: "h23", year: "numeric", month: "numeric", day: "numeric",
   hour: "numeric", minute: "numeric", second: "numeric",
@@ -60,17 +73,3 @@ export function duePeriod(nowMs: number): { year: number; month: number; startMs
   }
   return { year, month, startMs: monthStartMs(year, month), endMs: monthStartMs(year, month + 1) };
 }
-
-/**
- * Einmalige Ausnahme nach altem Vertrag: Diese Affiliates bekommen ihre Verkäufe aus Januar 2027 schon im Februar abgerechnet.
- * Ab März gilt für sie dasselbe wie für alle, die Verkäufe aus Februar kommen also am 1. April.
- */
-const EARLY_CODES: readonly string[] = ["AP10", "BARON47"];
-export const isEarly = (affiliateCode: string, nowMs: number) =>
-  EARLY_CODES.includes(affiliateCode) && nowMs >= monthStartMs(2027, 2) && nowMs < monthStartMs(2027, 3);
-
-/** Fälliger Zeitraum eines bestimmten Affiliates. */
-export const duePeriodFor = (affiliateCode: string, nowMs: number): ReturnType<typeof duePeriod> =>
-  isEarly(affiliateCode, nowMs)
-    ? { year: 2027, month: 1, startMs: monthStartMs(2027, 1), endMs: monthStartMs(2027, 2) }
-    : duePeriod(nowMs);

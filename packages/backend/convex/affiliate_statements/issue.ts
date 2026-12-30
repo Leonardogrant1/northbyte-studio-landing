@@ -9,7 +9,7 @@ import { getBilling, isBillingComplete, issuerForPayment } from "../affiliate_bi
 import { commissionForPayment, proceedsForPayment } from "../affiliate_profiles/stats";
 import { computeLines, Line, PaymentFact, SettledItem, totals } from "./calc";
 import { remindBilling } from "./events";
-import { berlinMonth, monthStartMs, START_MS } from "./period";
+import { berlinMonth, billedFromMs, monthStartMs, START_MS } from "./period";
 import { maskEmail, unsupportedCharacters } from "./render";
 import { resolveTax, TaxResult } from "./tax";
 
@@ -46,6 +46,7 @@ function newFact(profile: Doc<"affiliate_profiles">, p: Payment): Fact | null {
     if (p.hasConverted === undefined || p.convertedAt === undefined) return null;
     paidAt = p.convertedAt;
   }
+  if (paidAt < billedFromMs(profile.affiliateCode)) return null;
   const rateType = p.commissionType ?? profile.commissionType;
   const commissionUsdCents = toCents(commissionForPayment(profile, p));
   if (rateType === "flat" || commissionUsdCents <= 0) return null;
